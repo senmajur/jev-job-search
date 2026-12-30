@@ -46,6 +46,8 @@ export const PATHS = {
   /** Applications sent to a company that also wants a take-home assignment: the link and the instructions, for the person to do. */
   takehome: path.join(ROOT, "applications", "takehome.csv"),
   runs: path.join(ROOT, "data", "runs"),
+  /** What the last look at OSCARplus found: when, how many, and what stood in the way. */
+  oscar: path.join(ROOT, "data", "runs", "oscar.json"),
   /** The person's standing instructions for the daily run. Without this file `daily` does nothing. */
   policy: path.join(ROOT, "data", "policy.json"),
   policyExample: path.join(ROOT, "data", "policy.example.json"),
@@ -509,6 +511,10 @@ export const DOCUMENTS = {
   printTimeoutMs: 30_000,
   /** How the person wants their resume written, in their own words. Read when it exists; it steers style and order, never facts. */
   notes: path.join(ROOT, "data", "resume.local.md"),
+  /** The resume that is sent, where the dashboard and /setup put it. */
+  resume: path.join(ROOT, "documents", "resume.pdf"),
+  /** The largest resume the dashboard takes. Greenhouse, Lever and Ashby refuse bigger files. */
+  maxResumeBytes: 5_000_000,
   /** The longest those words may run, in characters. */
   maxNotes: 1500,
   /** A resume made from the profile alone, with a picture of its first page. */
@@ -685,8 +691,41 @@ export const STORE = {
 } as const;
 
 /** The dashboard: a page on your own machine that reads the records and lets you change a status by hand. */
+/** McMaster's co-op portal. It is read at a person's pace, in a session the person signed in to. */
+export const OSCAR = {
+  host: "oscarplusmcmaster.ca",
+  /** Where a student signs in. With a McMaster session still open this comes straight back signed in. */
+  signIn: "https://www.oscarplusmcmaster.ca/secure/ssoStudent.htm",
+  /**
+   * The two job boards a student sees, and which of each one's ready-made searches are read, by how
+   * their names begin. The co-op board has one for each term ("All Active Jobs - Spring - 2027"), and only
+   * the terms the person asked for are read.
+   */
+  boards: [
+    { key: "coop", name: "Engineering co-op", page: "https://www.oscarplusmcmaster.ca/myAccount/eng/coop/postings.htm", searches: ["All Active Jobs"], everyDocument: true },
+    { key: "ssc", name: "Student Success Centre", page: "https://www.oscarplusmcmaster.ca/myAccount/studentSuccessCentre/employment/postings.htm", searches: ["Summer Paid Internship", "Summer Employment"], everyDocument: false },
+  ],
+  /** Where a term's conditions are read and accepted. Only the person does that. */
+  coopRecord: "https://www.oscarplusmcmaster.ca/myAccount/eng/coop/record.htm",
+  /** How long a page may take to come in, and how long the person has to sign in when they asked to. */
+  pageMs: 20_000,
+  signInMs: 300_000,
+  /** The pause before each page is asked for, in milliseconds: the least and the most. */
+  gapMs: [3_000, 7_000],
+  /** Pages of one search read, postings opened, and documents written in one check. The rest wait for the next check. */
+  maxPages: 10,
+  maxOpened: 25,
+  maxWritten: 8,
+  /** Months a stated term may be off the length the person asked for: a four-month work term may be as short as twelve weeks. */
+  monthsSlack: 1.3,
+  /** The largest file OSCARplus takes. */
+  maxFileBytes: 1_000_000,
+} as const;
+
 export const REPORT = {
   port: 4545,
+  /** The largest change the page may send, resume aside. A whole profile fits many times over. */
+  maxBodyBytes: 400_000,
   /** The statuses the page lets a person set, in the order they are offered. */
   statuses: ["applied", "needs_review", "queued", "skipped", "blocked", "failed"],
 } as const;

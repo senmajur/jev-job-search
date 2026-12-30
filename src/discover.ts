@@ -22,6 +22,7 @@ const NOT_RERATED: readonly QueueStatus[] = KEPT_ON_REDISCOVERY.filter((s) => s 
 const CARRIED_OVER: readonly QueueStatus[] = KEPT_ON_REDISCOVERY.filter((s) => s !== "skipped" && s !== "failed");
 import { rateJob, type FitResult } from "./jobs/rate.js";
 import { avoidedCompany, companyKey, levelRefusedByTitle, wantsOf } from "./jobs/wants.js";
+import { isOscar } from "./oscar/postings.js";
 import { termRefused } from "./jobs/terms.js";
 import { isEarlyByText, saysNoYears } from "./jobs/early.js";
 import { shortlist } from "./jobs/shortlist.js";
@@ -280,8 +281,9 @@ export function mergeDecided(current: QueueEntry[], decided: Decided[], since?: 
     return e;
   });
   const seen = new Set(entries.map((e) => e.job.id));
+  // No list ever shows an OSCARplus posting: dropped, it would be opened and rated again at every check.
   // A job queued by hand stays even when no list shows it: it came from a link, not from the search.
-  for (const e of current) if (!seen.has(e.job.id) && (CARRIED_OVER.includes(e.status) || (e.byHand && e.status === "queued") || (!!since && e.updatedAt > since))) entries.push(e);
+  for (const e of current) if (!seen.has(e.job.id) && (CARRIED_OVER.includes(e.status) || isOscar(e.job) || (e.byHand && e.status === "queued") || (!!since && e.updatedAt > since))) entries.push(e);
   return sortEntries(entries);
 }
 

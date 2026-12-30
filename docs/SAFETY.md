@@ -21,6 +21,7 @@ check before you publish a fork.*
 | Signing a contract. A form that asks the candidate to type their name under an agreement, or to tick that they are bound by one, is set aside for them. A standing answer can allow their typed name or initials under a statement that the application is true; it never covers an NDA, arbitration, a non-compete or a background check. | `SIGNATURE_LABEL`, `signatureFor` and `BINDING` in `src/forms/mapForm.ts`, the writer's rules in `src/answers/resolve.ts` |
 | Submitting a form it has not verified. Every wanted value must be read back from the page and no required field may be empty. | `isReady`, `submitJob` in `src/browser/formRunner.ts` |
 | Calling an application sent because the button was clicked. The page after the click is classified, and only a confirmation counts. | `submitJob`, `decidePageState` |
+| Applying on OSCARplus, pressing Shortlist, or accepting a term's conditions. The tool reads postings there and opens one for the person, who sends it. No run ever picks one. | `src/oscar/board.ts`, `pickJobs` in `src/run/pipeline.ts` |
 | Paying for anything, or entering payment details. | The skill |
 | Writing cover letters or volunteering a GPA. A required cover letter skips the job; a required GPA field gets the real number. | `src/profile/fieldKeys.ts`, `planField` |
 | Supplying references. A posting that requires them is skipped and logged. | `src/jobs/rate.ts`, the skill |

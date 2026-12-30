@@ -12,6 +12,14 @@ changed for a person using the tool and what changed for a contributor.
 ## [Unreleased]
 
 ### Added
+- `/oscar` reads the McMaster OSCARplus boards in a session you signed in to,
+  rates each posting and writes the documents for the ones that fit. You send
+  each one: the tool never presses Apply there.
+- The dashboard has a Profile screen: your details, what you want and your
+  resume, typed in once. On Windows, `Open Job Search.cmd` opens it.
+- `preferences.terms` and `termMonths` keep only the work term and length you
+  asked for, and `schedule install --every` looks for new jobs through the day.
+- Three more public lists of Canadian internships are read.
 - Workable's public job listing is searched for people who may work in India,
   one page at a time, and jobs on Workable are no
   longer skipped: their forms fill once the cookie banner over them is answered.

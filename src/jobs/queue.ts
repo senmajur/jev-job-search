@@ -57,6 +57,9 @@ const JobSchema = z.object({
   category: z.string().nullable(),
   description: z.string().optional(),
   descriptionSource: z.enum(["api", "html", "none"]).optional(),
+  deadline: z.string().nullable().optional(),
+  months: z.number().optional(),
+  applying: z.object({ how: z.string(), documents: z.array(z.string()), website: z.string(), extra: z.string() }).optional(),
 });
 
 export const QueueEntry = z.object({

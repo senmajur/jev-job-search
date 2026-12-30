@@ -10,6 +10,9 @@ effort: high
 If `data/profile.json` does not exist, this is a first run: use the
 `/setup` skill instead.
 
+The dashboard's Profile screen (`/report`) edits the common fields and takes
+a new resume PDF, if they would rather do it there.
+
 1. Run `npx jev doctor`. A schema error names the field to fix.
 2. Ask what the user wants to change, or which answer on a form was wrong.
 3. Make the change in the right place:

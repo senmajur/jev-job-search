@@ -39,6 +39,7 @@ cp data/policy.example.json data/policy.json
 | `minScore` | The lowest fit score a job may have, 0 to 1 | the search's own threshold |
 | `boards` | Job boards by name: `greenhouse`, `lever`, `ashby`, `workday` and so on | every board the tool fills |
 | `excludeEmployers` | Employers the daily run never applies to. A name matches any company that contains it | none |
+| `oscar` | `true` reads the McMaster OSCARplus boards at the start of each run and prepares documents. You send those yourself (`/oscar`), and they do not use up `target` | not read |
 | `documents` | `tailor`: a resume written for each job. `cover`: a cover letter where a form has a box for one | your profile's own resume |
 | `jevBudgetUsd` | The most **JEV** may cost in a day. The run stops there. Claude is not counted: it runs on your subscription, or on your own API key, which this number does not limit | 0.50 |
 
@@ -120,6 +121,10 @@ Nothing runs by itself until you install the schedule, with
 ```bash
 npx jev schedule install --at 09:00
 ```
+
+To look for new postings through the day, add `--every 3` (or tick a
+choice on the Automation screen). It runs again every so many hours until
+the evening, and all runs of a day share the day's limits.
 
 This adds one entry to your system's own scheduler, for your account, that
 runs `jev daily` in this folder at that time each day. On macOS it is a

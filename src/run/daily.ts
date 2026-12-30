@@ -13,6 +13,7 @@ import { z } from "zod";
 import { DAILY, PATHS } from "../config.js";
 import type { FillReport } from "../browser/report.js";
 import { sortEntries, type QueueEntry } from "../jobs/queue.js";
+import { isOscar } from "../oscar/postings.js";
 import { withStore, writeAtomic } from "../util/store.js";
 import { policyRefuses, type Policy } from "./policy.js";
 
@@ -125,7 +126,8 @@ export function countToday(entries: QueueEntry[], today: string) {
     if (OPEN.includes(e.status)) add(open, employerOf(e.job));
     const when = e.status === "applied" ? e.appliedAt : e.status === "submission_unknown" ? e.updatedAt : null;
     if (!when || localDay(new Date(when)) !== today) continue;
-    if (e.status === "applied") sent++;
+    // The day's number is for what the tool sends. An OSCARplus application is sent by the person.
+    if (e.status === "applied") sent += isOscar(e.job) ? 0 : 1;
     else unconfirmed++;
     add(board, boardOf(e.job));
     add(employer, employerOf(e.job));

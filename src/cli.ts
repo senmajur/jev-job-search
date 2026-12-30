@@ -18,9 +18,14 @@ import { waitingWords } from "./run/assist.js";
 import { scrub } from "./util/redact.js";
 import { withStore } from "./util/store.js";
 import { checkJob } from "./browser/submit.js";
-import { ACCOUNTS, DAILY, GMAIL, INBOX, loadEnv, DISCOVER, OUTREACH, PATHS, REPORT, RUN } from "./config.js";
+import { ACCOUNTS, DAILY, GMAIL, INBOX, loadEnv, DISCOVER, OSCAR, OUTREACH, PATHS, REPORT, RUN } from "./config.js";
 import { accountGate } from "./accounts/capability.js";
 import { clearStop, dailyRun, formatDaily, localDay, requestStop, saveDaily, stopRequested, type Outcome } from "./run/daily.js";
+import { NeedsPerson, Oscar } from "./oscar/board.js";
+import { loadLastCheck, rater, readBoards, saveLastCheck, waitingOnOscar, writeDocuments, type LastCheck } from "./oscar/check.js";
+import { whereIs } from "./oscar/postings.js";
+import { showPosting } from "./oscar/show.js";
+import { notify } from "./run/assist.js";
 import { loadPolicy } from "./run/policy.js";
 import { formatInbox, recordReplies } from "./run/inbox.js";
 import { readInbox } from "./mail/status.js";
@@ -268,6 +273,8 @@ program
         say(`[daily] ${localDay(new Date())}: looking for jobs`);
         await discover(loadProfile(), jev, { boards: true, log: say }).catch((err: unknown) => say(`[daily] the search failed, so the queue is used as it is: ${err instanceof Error ? err.message : String(err)}`));
       }
+      // Before the applications, so what fits is ready early. A problem there never keeps the rest of the run from going.
+      if (policy.oscar && !dry) await lookAtOscar(jev, say).catch((err: unknown) => say(`[oscar] ${err instanceof Error ? err.message : String(err)}`));
       return dailyRun(policy, { ...(o.target !== undefined ? { target: o.target } : {}), ...(o.maxAttempts !== undefined ? { maxAttempts: o.maxAttempts } : {}), ...(o.maxMinutes !== undefined ? { maxMinutes: o.maxMinutes } : {}), dry }, { now: () => new Date(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)), random: Math.random, queue: () => loadQueue().entries, run, gate: () => accountGate(), jevSpentToday, log: say, stop: stopRequested });
     });
     clearStop();
@@ -278,6 +285,61 @@ program
     console.log(o.json ? JSON.stringify(summary, null, 2) : `\n${formatDaily(summary)}`);
     if (!dry && !o.json) console.log(whereTheRecordIs());
     endIfAbandoned();
+  });
+
+/** One look at OSCARplus, in a run that already holds the window. What stands in the way is written down for the dashboard and never thrown. */
+async function lookAtOscar(jev: JevClient, say: (l: string) => void): Promise<LastCheck> {
+  const profile = loadProfile();
+  const { rate, done } = rater(jev, profile);
+  let check: LastCheck;
+  try {
+    const oscar = await Oscar.open();
+    try {
+      check = await readBoards(oscar, profile, { rate, now: () => new Date(), log: say });
+    } finally {
+      oscar.close();
+      done();
+    }
+  } catch (err) {
+    check = { at: new Date().toISOString(), seen: 0, fit: 0, later: 0, problems: [{ kind: err instanceof NeedsPerson ? err.kind : "failed", say: err instanceof Error ? err.message : String(err) }] };
+  }
+  const before = loadLastCheck();
+  saveLastCheck(check);
+  for (const p of check.problems) {
+    say(`[oscar] ${p.say}`);
+    // Said once, not at every check of the day.
+    if (!before?.problems.some((x) => x.say === p.say)) notify("jev-job-search needs you", p.say);
+  }
+  await writeDocuments(profile, say);
+  if (check.fit) notify("OSCARplus", `${check.fit} new posting${check.fit === 1 ? "" : "s"} ready for you to send`);
+  return check;
+}
+
+program
+  .command("oscar <action> [id]")
+  .description("McMaster's OSCARplus, in the tool's own Chrome. signin: sign in yourself. check: read new postings, rate them, and write documents for the ones that fit. list: what waits for you. open <id>: show one. Nothing is ever sent there by the tool")
+  .action(async (action: string, id?: string) => {
+    if (action === "signin") {
+      await inRun("oscar signin", async () => {
+        console.log("Sign in to OSCARplus in the Chrome window that just opened. Choose Yes if it asks to stay signed in.");
+        const oscar = await Oscar.open({ waitMs: OSCAR.signInMs });
+        oscar.close();
+        console.log("Signed in.");
+      });
+    } else if (action === "check") {
+      const check = await inRun("oscar check", () => lookAtOscar(new JevClient(), (l) => console.error(l)));
+      console.log(`${check.seen} new postings looked at, ${check.fit} fit${check.later ? `, ${check.later} left for the next check` : ""}. They wait for you on the dashboard, under Needs you.`);
+      if (check.problems.length) process.exitCode = 1;
+    } else if (action === "list") {
+      const waiting = waitingOnOscar(loadQueue().entries, localDay(new Date()));
+      for (const e of waiting) console.log(`${e.job.id}  ${e.job.deadline ?? "no deadline"}  ${e.job.company} | ${e.job.title}`);
+      if (!waiting.length) console.log("Nothing on OSCARplus waits for you.");
+      for (const p of loadLastCheck()?.problems ?? []) console.log(p.say);
+    } else if (action === "open") {
+      const at = whereIs(loadQueue().entries.find((e) => e.job.id === id)?.job ?? { url: "" });
+      if (!at) throw new Error("give the id of an OSCARplus posting: npx jev oscar list");
+      console.log((await showPosting(at)) ? "It is open in the tool's Chrome window. Press Apply there and attach the documents." : "It could not be opened. It may have closed.");
+    } else throw new Error("say signin, check, list or open");
   });
 
 program

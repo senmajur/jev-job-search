@@ -61,6 +61,7 @@ export function reportPage(snapshot: Report | null, token = ""): string {
     <table id="table"><thead></thead><tbody></tbody></table>
   </section>
   <section class="screen" id="s-auto"><div id="auto"></div></section>
+  <section class="screen" id="s-profile"><div id="profile"></div></section>
 </main>
 ${embedded}
 <script>
@@ -80,10 +81,10 @@ ${embedded}
     { key: "all", label: "Everything", keep: () => true },
   ];
   const TOKEN = ${JSON.stringify(token)};
-  const SCREENS = live ? [["today", "Today"], ["needs", "Needs you"], ["apps", "Applications"], ["auto", "Automation"]] : [["today", "Today"], ["apps", "Applications"]];
-  let data = null, needs = null, auto = null, screen = "today", tab = "applied", sortKey = "applied_on", sortDir = -1, q = "";
+  const SCREENS = live ? [["today", "Today"], ["needs", "Needs you"], ["apps", "Applications"], ["auto", "Automation"], ["profile", "Profile"]] : [["today", "Today"], ["apps", "Applications"]];
+  let data = null, needs = null, auto = null, prof = null, dirty = false, screen = "today", tab = "applied", sortKey = "applied_on", sortDir = -1, q = "";
   const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-jev-token": TOKEN }, body: JSON.stringify(body) });
-  const needCount = () => needs ? needs.waiting.length + needs.questions.length + needs.unconfirmed.length + needs.mail.length : 0;
+  const needCount = () => needs ? (needs.oscar || []).length + needs.waiting.length + needs.questions.length + needs.unconfirmed.length + needs.mail.length : 0;
   function renderNav() {
     $("#nav").innerHTML = SCREENS.map(([k, l]) => '<button class="' + (k === screen ? "on" : "") + '" data-screen="' + k + '">' + l + (k === "needs" && needCount() ? " (" + needCount() + ")" : "") + "</button>").join("");
     for (const [k] of SCREENS) $("#s-" + k).classList.toggle("on", k === screen);
@@ -93,6 +94,18 @@ ${embedded}
     if (!needs) return;
     const out = [];
     if (!needCount()) out.push('<p class="note">Nothing needs you right now.</p>');
+    for (const p of needs.oscarProblems || []) out.push('<div class="item"><h4>OSCARplus</h4><p class="warn">' + esc(p) + "</p></div>");
+    if ((needs.oscar || []).length) out.push('<h2>OSCARplus: ready for you to send</h2><p class="note">Nothing is sent on OSCARplus without you. Only send what you would interview for: the co-op office expects you at every interview you are invited to.</p>');
+    for (const o of needs.oscar || []) {
+      const doc = (kind, label) => '<a class="btn quiet" href="/api/document?id=' + esc(o.id) + "&kind=" + kind + '" target="_blank" rel="noopener">' + label + "</a>";
+      out.push('<div class="item" data-oscar="' + esc(o.id) + '"><h4>' + esc(o.company) + ": " + esc(o.title) + '</h4><p class="note">' + esc(o.board) + ", posting " + esc(o.number) + (o.score == null ? "" : ", fit " + Number(o.score).toFixed(2)) + "</p>" +
+        (o.deadline ? "<p>Apply by <b>" + esc(o.deadline) + "</b></p>" : "") +
+        (o.needs.length ? "<p>Send with it: " + esc(o.needs.join(", ")) + "</p>" : "") +
+        (o.website ? '<p>The posting also names the employer\u2019s own site: <a href="' + esc(o.website) + '" target="_blank" rel="noopener">' + esc(o.website.replace(/^https?:[/][/]/, "").slice(0, 70)) + "</a></p>" : "") +
+        (o.extra ? "<details><summary>What the posting says about applying</summary><p>" + esc(o.extra) + "</p></details>" : "") +
+        (o.resume ? doc("resume", "Resume for this job") : '<p class="note">Its documents are written at the next check.</p>') + (o.cover ? doc("cover", "Cover letter") : "") +
+        '<div><button class="btn" data-oscar-open="' + esc(o.id) + '">Open it on OSCARplus</button><button class="btn quiet" data-oscar-sent="' + esc(o.id) + '">I sent it</button><button class="btn quiet" data-oscar-pass="' + esc(o.id) + '">Not for me</button> <span class="saved" id="saved-' + esc(o.id) + '" role="status"></span></div></div>');
+    }
     if (needs.questions.length) out.push("<h2>Questions only you can answer</h2>");
     for (const j of needs.questions) {
       const ask = j.items.filter((x) => x.kind === "ask");
@@ -139,10 +152,58 @@ ${embedded}
       '<div><label>Boards: greenhouse, lever, ashby, workday (empty: all)</label><input type="text" id="pBoards" value="' + esc(list(p.boards)) + '"></div>' +
       '<div><label>Employers never to apply to</label><input type="text" id="pExclude" value="' + esc(list(p.excludeEmployers)) + '"></div>' +
       '<div><label>Documents</label><label><input type="checkbox" id="pTailor"' + (p.documents.tailor ? " checked" : "") + '> A resume written for each job</label><label><input type="checkbox" id="pCover"' + (p.documents.cover ? " checked" : "") + "> A cover letter where a form has a box for one</label></div>" +
+      '<div><label>OSCARplus (McMaster)</label><label><input type="checkbox" id="pOscar"' + (p.oscar ? " checked" : "") + '> Look for new postings at each run and prepare documents. You send them yourself</label></div>' +
       '</div><button class="btn" id="pSave">Save rules</button><span class="saved" id="saved-policy"></span>' +
       '<p class="note">A run reads these rules when it starts. A change you save while one is working applies from the next run.</p>' +
       '<p class="note">Fixed limits, the same for everyone: at most ' + L.perBoard + " a day to one job board, " + L.perEmployerPerDay + " a day to one employer, " + L.gapMinutes[0] + " to " + L.gapMinutes[1] + " minutes between two applications to one board, and a run of at most " + L.maxMinutes + " minutes. A board that asks whether a person is there is left alone until tomorrow.</p></div>" +
       '<div class="item"><h4>Today</h4>' + (last ? '<p class="line">' + esc(last.sent.length + " submitted. " + (last.waiting.length + last.unconfirmed.length) + " need you. " + last.leftForYou.length + " could not be sent.") + '</p><p class="note">Stopped because ' + esc(last.stoppedBecause) + ". JEV today: $" + Number(last.jevUsd).toFixed(4) + "</p>" : '<p class="note">No daily run yet today.</p>') + "</div>";
+  }
+  const at = (o, p) => p.split(".").reduce((x, k) => (x == null ? undefined : x[k]), o);
+  function put(o, p, v) {
+    const ks = p.split("."), last = ks.pop();
+    let x = o;
+    ks.forEach((k, i) => { if (x[k] == null) x[k] = /^[0-9]+$/.test(ks[i + 1] ?? last) ? [] : {}; x = x[k]; });
+    if (v === undefined) delete x[last]; else x[last] = v;
+  }
+  const shown = (b, v) => v == null ? "" : b.type === "list" ? v.join(", ") : b.type === "lines" ? v.join("\\n") : b.type === "levels" ? v.map((x) => x.name + ": " + x.level).join("\\n") : String(v);
+  function given(b, text) {
+    const t = text.trim();
+    if (!t && b.optional) return undefined;
+    if (b.type === "list") return t.split(",").map((x) => x.trim()).filter(Boolean);
+    if (b.type === "lines") return t.split("\\n").map((x) => x.trim()).filter(Boolean);
+    if (b.type === "levels") return t.split("\\n").map((x) => x.trim()).filter(Boolean).map((x) => { const i = x.indexOf(":"); return i < 0 ? { name: x, level: "" } : { name: x.slice(0, i).trim(), level: x.slice(i + 1).trim() }; });
+    if (b.type === "number") return t === "" ? undefined : Number(t);
+    if (b.type === "yes") return t === "" ? undefined : t === "true";
+    return t || (b.type === "choice" ? undefined : "");
+  }
+  function box(b, base) {
+    const path = base + b.path, v = shown(b, at(prof.profile, path)), id = "f-" + path.replace(/[.]/g, "-");
+    const wide = ["lines", "area", "levels"].includes(b.type);
+    const opts = b.type === "yes" ? [["true", "Yes"], ["false", "No"]] : b.choices;
+    return '<div' + (wide ? ' style="grid-column:1/-1"' : "") + '><label for="' + id + '">' + esc(b.label) + "</label>" +
+      (opts ? '<select id="' + id + '" data-path="' + esc(path) + '"><option value="">Choose</option>' + opts.map(([k, l]) => '<option value="' + esc(k) + '"' + (k === v ? " selected" : "") + ">" + esc(l) + "</option>").join("") + "</select>"
+        : wide ? '<textarea id="' + id + '" data-path="' + esc(path) + '" rows="' + (b.type === "lines" ? 4 : 3) + '" placeholder="' + esc(b.hint) + '">' + esc(v) + "</textarea>"
+        : '<input type="text" id="' + id + '" data-path="' + esc(path) + '" placeholder="' + esc(b.hint) + '" value="' + esc(v) + '">') + "</div>";
+  }
+  function renderProfile() {
+    if (!prof) return;
+    $("#profile").innerHTML =
+      '<div class="item"><h4>Your resume</h4><p>' + (prof.resume ? "A resume is saved. Choose a file to replace it." : "No resume yet. Choose the PDF you want sent.") + '</p><input type="file" id="resumeFile" accept="application/pdf" aria-label="Resume PDF"> <span class="saved" id="saved-resume"></span><p class="note">Replacing the PDF does not change what is written below. Resumes written for each job come from the Experience, Projects and Skills on this page, so keep both up to date.</p></div>' +
+      prof.parts.map((p, n) => {
+        const boxes = (base) => '<div class="grid2">' + p.boxes.map((b) => box(b, base)).join("") + "</div>";
+        return '<div class="item"><h4>' + esc(p.title) + "</h4>" + (p.note ? '<p class="note">' + esc(p.note) + "</p>" : "") +
+          (p.each ? (at(prof.profile, p.each) || []).map((x, i) => '<div style="border-top:1px solid var(--line);padding:12px 0">' + boxes(p.each + "." + i + ".") + '<button class="btn quiet" data-drop="' + n + "." + i + '">Remove</button></div>').join("") + '<button class="btn quiet" data-add="' + n + '">Add ' + esc(p.one) + "</button>" : boxes("")) + "</div>";
+      }).join("") +
+      '<button class="btn" id="profileSave">Save profile</button> <span class="saved" id="saved-profile" role="status"></span><p class="note">Kept on this computer only, in data/profile.json.</p>';
+  }
+  const boxFor = (path) => { for (const p of prof.parts) for (const b of p.boxes) if (p.each ? path.startsWith(p.each + ".") && path.split(".").slice(2).join(".") === b.path : b.path === path) return b; return null; };
+  function takeBox(el) { const b = boxFor(el.dataset.path); if (!b) return; put(prof.profile, el.dataset.path, given(b, el.value)); dirty = true; }
+  /** What the person filled in, without the groups they left empty. */
+  function wholeProfile() {
+    const p = structuredClone(prof.profile), m = at(p, "preferences.termMonths"), g = at(p, "education.0.gpa");
+    if (m && m.min == null && m.max == null) delete p.preferences.termMonths;
+    if (g && g.cumulative == null && g.major == null) delete p.education[0].gpa;
+    return p;
   }
   const words = (id) => $("#" + id).value.split(",").map((x) => x.trim()).filter(Boolean);
   async function act(path, body, savedId) {
@@ -198,7 +259,27 @@ ${embedded}
     const nav = t.closest("[data-screen]"); if (nav) { screen = nav.dataset.screen; renderNav(); return; }
     const b = t.closest("[data-tab]"); if (b) { tab = b.dataset.tab; render(); return; }
     const th = t.closest("[data-sort]"); if (th) { if (sortKey === th.dataset.sort) sortDir = -sortDir; else { sortKey = th.dataset.sort; sortDir = 1; } render(); return; }
+    const add = t.closest("[data-add]");
+    if (add) { const p = prof.parts[Number(add.dataset.add)]; const x = {}; for (const b of p.boxes) if (!b.optional) x[b.path] = b.type === "lines" ? [] : b.type === "yes" ? false : ""; prof.profile[p.each] = [...(prof.profile[p.each] || []), x]; dirty = true; renderProfile(); return; }
+    const drop = t.closest("[data-drop]"); if (drop) { const [n, i] = drop.dataset.drop.split(".").map(Number); prof.profile[prof.parts[n].each].splice(i, 1); dirty = true; renderProfile(); return; }
+    if (t.id === "profileSave") {
+      const res = await post("/api/profile", { version: prof.version, profile: wholeProfile() });
+      const said = res.ok ? "Saved" : (await res.json().catch(() => ({}))).error || "Not saved";
+      if (res.ok) { dirty = false; await load(); }
+      const el = $("#saved-profile"); el.className = res.ok ? "saved" : "warn"; el.textContent = said;
+      return;
+    }
     const show = t.closest("[data-show]"); if (show) { const r = await post("/api/show", { id: show.dataset.show }); const ok = r.ok && (await r.json()).ok; show.textContent = ok ? "It is in front now" : "Its window is closed"; return; }
+    const oo = t.closest("[data-oscar-open]");
+    if (oo) {
+      const say = document.getElementById("saved-" + oo.dataset.oscarOpen);
+      oo.disabled = true; say.textContent = "opening in the tool\u2019s Chrome window";
+      const r = await post("/api/oscar/open", { id: oo.dataset.oscarOpen }), got = await r.json().catch(() => ({}));
+      say.textContent = r.ok && got.ok ? "It is open in the tool\u2019s Chrome window. Press Apply there and attach the documents." : got.error || "It could not be opened. It may have closed.";
+      oo.disabled = false; return;
+    }
+    const os = t.closest("[data-oscar-sent]"); if (os) { await act("/api/status", { id: os.dataset.oscarSent, status: "applied", was: "needs_review" }, "saved-" + os.dataset.oscarSent); return; }
+    const op = t.closest("[data-oscar-pass]"); if (op) { await act("/api/oscar/pass", { id: op.dataset.oscarPass }, "saved-" + op.dataset.oscarPass); return; }
     const set = t.closest("[data-set]"); if (set) { await act("/api/status", { id: set.dataset.set, status: set.dataset.to, was: "submission_unknown" }); return; }
     const ans = t.closest("[data-answer]");
     if (ans) {
@@ -211,16 +292,29 @@ ${embedded}
     }
     const mok = t.closest("[data-mail-ok]"); if (mok) { const box = mok.closest("[data-mail]"); const jobId = box.querySelector("[data-mjob]").value; if (!jobId) return; await act("/api/mail", { id: mok.dataset.mailOk, jobId, kind: box.querySelector("[data-mkind]").value }); return; }
     const mno = t.closest("[data-mail-no]"); if (mno) { await act("/api/mail", { id: mno.dataset.mailNo }); return; }
-    if (t.id === "pSave") { await act("/api/policy", { target: Number($("#pTarget").value), jevBudgetUsd: Number($("#pBudget").value), minScore: Number($("#pScore").value), where: words("pWhere"), levels: words("pLevels"), boards: words("pBoards"), excludeEmployers: words("pExclude"), documents: { tailor: $("#pTailor").checked, cover: $("#pCover").checked } }, "saved-policy"); return; }
+    if (t.id === "pSave") { await act("/api/policy", { target: Number($("#pTarget").value), jevBudgetUsd: Number($("#pBudget").value), minScore: Number($("#pScore").value), where: words("pWhere"), levels: words("pLevels"), boards: words("pBoards"), excludeEmployers: words("pExclude"), documents: { tailor: $("#pTailor").checked, cover: $("#pCover").checked }, oscar: $("#pOscar").checked }, "saved-policy"); return; }
     if (t.id === "autoPause") { await act("/api/schedule", { on: false }, "saved-auto"); return; }
     if (t.id === "autoStop") { await act("/api/stop", {}, "saved-auto"); return; }
   });
   document.addEventListener("change", (e) => { if (e.target.id === "autoOn" || ((e.target.id === "autoAt" || e.target.id === "autoEvery") && $("#autoOn").checked)) act("/api/schedule", { on: $("#autoOn").checked, at: $("#autoAt").value, every: Number($("#autoEvery").value) || null }, "saved-auto"); });
   document.addEventListener("change", (e) => { const s = e.target.closest("select[data-id]"); if (s) save(s.dataset.id, { status: s.value, was: s.dataset.was }); const n = e.target.closest("textarea[data-notes]"); if (n) save(n.dataset.notes, { notes: n.value }); });
+  document.addEventListener("input", (e) => { if (e.target.dataset && e.target.dataset.path) takeBox(e.target); });
+  document.addEventListener("change", async (e) => {
+    if (e.target.id !== "resumeFile" || !e.target.files[0]) return;
+    const res = await fetch("/api/resume", { method: "POST", headers: { "content-type": "application/pdf", "x-jev-token": TOKEN }, body: e.target.files[0] });
+    const got = await res.json().catch(() => ({}));
+    // Saving the PDF can change the profile file. The page takes the new mark only if nobody else changed it, and keeps what is typed.
+    if (res.ok) { if (got.was === prof.version) prof.version = got.version; prof.resume = true; }
+    const said = res.ok ? "Saved" : got.error || "Not saved";
+    $("#saved-resume").textContent = said;
+  });
+  window.addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
   $("#q").addEventListener("input", (e) => { q = e.target.value; render(); });
   async function load() {
     data = live ? await (await fetch("/api/data")).json() : JSON.parse(embedded.textContent);
     if (live) { needs = await (await fetch("/api/needs")).json(); auto = await (await fetch("/api/automation")).json(); }
+    // What is typed and not saved stays: a change made on another screen must not wipe it.
+    if (live && !dirty) { const first = !prof; prof = await (await fetch("/api/profile")).json(); renderProfile(); if (first && !prof.exists) screen = "profile"; }
     render(); renderNeeds(); renderAuto(); renderNav();
   }
   load();

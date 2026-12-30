@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 
 export type Ats =
   | "greenhouse" | "lever" | "ashby" | "workday" | "icims" | "smartrecruiters" | "jobvite"
-  | "rippling" | "bamboohr" | "taleo" | "oracle" | "successfactors" | "linkedin" | "amazon" | "other";
+  | "rippling" | "bamboohr" | "taleo" | "oracle" | "successfactors" | "linkedin" | "amazon" | "oscar" | "other";
 
 export type Sponsorship = "offers" | "none" | "citizenship" | "unknown";
 
@@ -27,6 +27,12 @@ export type Job = {
   category: string | null;
   description?: string;
   descriptionSource?: "api" | "html" | "none";
+  /** The last day to apply, as YYYY-MM-DD, where the source says it. */
+  deadline?: string | null;
+  /** How many months the board lists it for, when the board says so apart from the title. */
+  months?: number;
+  /** How a posting on a school's board says to apply: where, with which documents, and anything else to do. */
+  applying?: { how: string; documents: string[]; website: string; extra: string };
 };
 
 export function jobId(url: string): string {
@@ -108,6 +114,7 @@ export function atsFromUrl(url: string): Ats {
   if (on("successfactors.com", "jobs.sap.com") || /[?&]ats=successfactors\b/.test(u)) return "successfactors";
   if (on("linkedin.com")) return "linkedin";
   if (on("amazon.jobs")) return "amazon";
+  if (on("oscarplusmcmaster.ca")) return "oscar";
   return "other";
 }
 

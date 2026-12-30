@@ -40,7 +40,7 @@ export function monthsStated(title: string): { min: number; max: number } | null
  * Why a posting is out by its term or its length, or null. In Canada the spring term is the one that
  * starts in May, so a spring posting there counts for someone who wants that summer.
  */
-export function termRefused(job: Pick<Job, "title" | "terms" | "locations">, w: Wants): string | null {
+export function termRefused(job: Pick<Job, "title" | "terms" | "locations" | "months">, w: Wants): string | null {
   if (w.terms?.length) {
     const tier = locationTier(job.locations);
     const canadian = tier === "canada" || tier === "vancouver";
@@ -49,7 +49,7 @@ export function termRefused(job: Pick<Job, "title" | "terms" | "locations">, w: 
     if (named.length && !named.some(fits)) return `for ${named.join(" and ")}, and you asked for ${w.terms.join(" or ")}`;
   }
   if (w.termMonths) {
-    const m = monthsStated(job.title);
+    const m = monthsStated(job.title) ?? (job.months ? { min: job.months, max: job.months } : null);
     if (m && (m.max < w.termMonths.min || m.min > w.termMonths.max)) return `${m.min === m.max ? m.min : `${m.min} to ${m.max}`} month term, and you asked for ${w.termMonths.min} to ${w.termMonths.max}`;
   }
   return null;

@@ -42,6 +42,18 @@ with that employer, so these jobs are kept only once the person has
 allowed accounts ([ACCOUNTS.md](ACCOUNTS.md)). In one run 876 of the
 postings found were on Workday, across 290 employers.
 
+## OSCARplus
+
+McMaster's job portal has no public feed, so `src/oscar/` reads it in the
+tool's own Chrome, in the session the person signed in to. It runs the
+boards' ready-made searches named in `OSCAR` (`src/config.ts`), and on the
+co-op board only the one for a term asked for. The school's "Spring" term
+starts in May, so it counts as summer. Lengths come from the "Position
+Type" column, then the start and end dates. Pages are asked for 3 to 7
+seconds apart, at most 25 postings are opened in one check, and the rest
+wait for the next. It is read only: the person applies. Last seen working
+2026-12-30.
+
 ## Deliberately not read yet
 
 | Source | Why not yet | How it would be added |

@@ -14,12 +14,23 @@ import { loadRows, saveRows, statusLabel, upsertEntry } from "../log/csv.js";
 import { loadInbox } from "../mail/status.js";
 import { ProfileSchema } from "../profile/schema.js";
 import { mailSearchUrl, waitingWords } from "../run/assist.js";
+import { documentsFor } from "../documents/tailor.js";
+import type { Job } from "../jobs/normalize.js";
+import { loadLastCheck, waitingOnOscar } from "../oscar/check.js";
+import { isOscar, wantsCover, whereIs } from "../oscar/postings.js";
+import { localDay } from "../run/daily.js";
 import { withStore, writeAtomic } from "../util/store.js";
 
 /** ask: the person can answer it here. profile: it comes from the profile and is changed there. sign: it is theirs to do by hand, on the form. */
 export type Question = { question: string; kind: "ask" | "profile" | "sign"; options: string[]; canRemember: boolean; note: string };
 
+/** A posting on OSCARplus that fits: the person sends it, with the documents written for it. */
+export type OscarItem = { id: string; company: string; title: string; number: string; board: string; deadline: string | null; score: number | null; how: string; needs: string[]; website: string; extra: string; resume: boolean; cover: boolean; coverWanted: boolean };
+
 export type Needs = {
+  oscar: OscarItem[];
+  /** What stood in the way at the last look at OSCARplus, for the person to put right. */
+  oscarProblems: string[];
   waiting: { id: string; company: string; title: string; todo: string; reason: string; mail: string | null; open: boolean }[];
   questions: { id: string; company: string; title: string; link: string; reason: string; items: Question[] }[];
   unconfirmed: { id: string; company: string; title: string; link: string }[];
@@ -34,17 +45,25 @@ export function questionFor(label: string, kind: string, options: string[], why:
   const choices = options.filter((o) => !PLACEHOLDER.test(o.trim()));
   if (/^signing/.test(why)) return { question: label, kind: "sign", options: [], canRemember: false, note: "This asks for your signature. Open the form and sign it yourself." };
   // The right to work is one answer per country, held in the profile. It is never answered form by form.
-  if (category === "authorization" || category === "sponsorship") return { question: label, kind: "profile", options: [], canRemember: false, note: "Your profile does not say this for the job's country. Add it with /profile; it is the same for every form in that country and is never answered one form at a time." };
+  if (category === "authorization" || category === "sponsorship") return { question: label, kind: "profile", options: [], canRemember: false, note: "Your profile does not say this for the job's country. Add it on the Profile screen or with /profile; it is the same for every form in that country and is never answered one form at a time." };
   if (category === "contact_other") return { question: label, kind: "sign", options: [], canRemember: false, note: "This asks for another person's details. Open the form and give them yourself." };
   return { question: label, kind: "ask", options: choices, canRemember: true, note: "" };
 }
 
-export function buildNeeds(entries: QueueEntry[], o: { report?: typeof loadReport; inboxFile?: string } = {}): Needs {
+function oscarItem(e: QueueEntry): OscarItem {
+  const at = whereIs(e.job as Job);
+  const docs = documentsFor(e.job.id);
+  const a = e.job.applying;
+  return { id: e.job.id, company: e.job.company, title: e.job.title, number: at?.number ?? "", board: at?.board.name ?? "", deadline: e.job.deadline ?? null, score: e.fit?.score ?? null, how: a?.how ?? "", needs: a?.documents ?? [], website: a?.website ?? "", extra: a?.extra ?? "", resume: !!docs, cover: !!docs?.cover, coverWanted: wantsCover(e.job as Job) };
+}
+
+export function buildNeeds(entries: QueueEntry[], o: { report?: typeof loadReport; inboxFile?: string; oscarFile?: string } = {}): Needs {
   const report = o.report ?? loadReport;
   const session = loadSession();
   const brief = (e: QueueEntry) => ({ id: e.job.id, company: e.job.company, title: e.job.title });
-  const needs: Needs = { waiting: [], questions: [], unconfirmed: [], mail: [] };
+  const needs: Needs = { oscar: waitingOnOscar(entries, localDay(new Date())).map(oscarItem), oscarProblems: (loadLastCheck(o.oscarFile)?.problems ?? []).map((p) => p.say), waiting: [], questions: [], unconfirmed: [], mail: [] };
   for (const e of entries) {
+    if (isOscar(e.job)) continue;
     if (e.status === "awaiting_user_action" || e.status === "awaiting_email_verification") {
       const w = e.waitingFor ?? (e.status === "awaiting_email_verification" ? "email_link" : "unknown");
       let host = "";

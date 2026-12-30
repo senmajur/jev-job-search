@@ -1,17 +1,24 @@
 /**
  * The dashboard server: serves the page and the records from your own machine, and takes what
  * the page sends: a status change, an answer to an open question, your daily policy, the
- * schedule. It listens on localhost only, answers only its own page, and takes a change only with
+ * schedule, your profile and resume. It listens on localhost only, answers only its own page, and takes a change only with
  * the token it gave that page when it started.
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
-import { DAILY, PATHS, REPORT } from "../config.js";
+import { documentsFor } from "../documents/tailor.js";
+import { DAILY, DOCUMENTS, PATHS, REPORT } from "../config.js";
 import { loadQueue, mutateQueue, Response as ReplyKind, RUN_OWNED, updateEntry } from "../jobs/queue.js";
 import { loadRows, saveRows, upsertEntry } from "../log/csv.js";
+import { NeedsPerson } from "../oscar/board.js";
+import { notForMe } from "../oscar/check.js";
+import { whereIs } from "../oscar/postings.js";
+import { showPosting } from "../oscar/show.js";
 import { loadDaily, localDay, requestStop, stopRequested } from "../run/daily.js";
 import { settleReview } from "../run/inbox.js";
+import { BadProfile, ProfileMoved, profileForForm, saveProfile, saveResume } from "../profile/form.js";
 import { loadPolicy, Policy } from "../run/policy.js";
 import { installSchedule, nextRun, removeSchedule, scheduleStatus } from "../run/schedule.js";
 import { currentRun, withStore, writeAtomic } from "../util/store.js";
@@ -65,14 +72,17 @@ export function automation(now = new Date()) {
   };
 }
 
-const readBody = (req: IncomingMessage) =>
-  new Promise<string>((resolve, reject) => {
-    let body = "";
+const readBytes = (req: IncomingMessage, most: number) =>
+  new Promise<Buffer>((resolve, reject) => {
+    const parts: Buffer[] = [];
+    let size = 0;
     req.on("data", (d: Buffer) => {
-      body += d.toString();
-      if (body.length > 100_000) reject(new Error("too large"));
+      size += d.length;
+      if (size > most) return reject(new Error("too large"));
+      parts.push(d);
     });
-    req.on("end", () => resolve(body));
+    // Joined before it is read as text: a letter with an accent can arrive split between two parts.
+    req.on("end", () => resolve(Buffer.concat(parts)));
     req.on("error", reject);
   });
 
@@ -100,6 +110,8 @@ export function hasToken(req: Pick<IncomingMessage, "headers">, token: string): 
 }
 
 const Answers = z.object({ id: z.string().min(1).max(64), answers: z.array(z.object({ question: z.string().min(1).max(700), answer: z.string().min(1).max(4000), remember: z.boolean().default(false) })).min(1).max(30) });
+const SavedProfile = z.object({ version: z.string().max(64), profile: z.record(z.string(), z.unknown()) });
+const Doc = z.object({ id: z.string().regex(/^[0-9a-f]{16}$/), kind: z.enum(["resume", "cover"]) });
 const Show = z.object({ id: z.string().min(1).max(64) });
 const Schedule = z.object({ on: z.boolean(), at: z.string().max(5).optional(), every: z.number().int().nullable().optional() });
 const MailAnswer = z.object({ id: z.string().min(1).max(128), jobId: z.string().max(64).optional(), kind: ReplyKind.optional() });
@@ -118,13 +130,29 @@ export function startReportServer(port: number = REPORT.port): Promise<string> {
         if (url.pathname === "/api/data") return json(res, { ...buildReport(loadRows()), run: currentRun() });
         if (url.pathname === "/api/needs") return json(res, buildNeeds(loadQueue().entries));
         if (url.pathname === "/api/automation") return json(res, automation());
+        if (url.pathname === "/api/profile") return json(res, profileForForm());
+        if (url.pathname === "/api/document") {
+          const p = Doc.safeParse(Object.fromEntries(url.searchParams));
+          const docs = p.success ? documentsFor(p.data.id) : null;
+          const file = p.success && docs ? docs[p.data.kind] : null;
+          if (!file) return send(res, 404, "text/plain", "not written yet");
+          res.writeHead(200, { "content-type": "application/pdf", "cache-control": "no-store", "content-disposition": `inline; filename="${p.data?.kind}.pdf"` });
+          return res.end(readFileSync(file));
+        }
         return send(res, 404, "text/plain", "not found");
       }
       if (req.method !== "POST") return send(res, 405, "text/plain", "not allowed");
       // A change needs the token the page was given, as JSON: a form on another site can send neither.
       if (!hasToken(req, token)) return send(res, 403, "text/plain", "forbidden");
+      if (url.pathname === "/api/resume") {
+        // A PDF body cannot come from another site's form, and the token is checked above.
+        if (!/^application\/pdf/.test(String(req.headers["content-type"] ?? ""))) return send(res, 415, "text/plain", "send a PDF");
+        const marks = saveResume(await readBytes(req, DOCUMENTS.maxResumeBytes + 1));
+        console.log("resume saved");
+        return json(res, { ok: true, ...marks });
+      }
       if (!/^application\/json/.test(String(req.headers["content-type"] ?? ""))) return send(res, 415, "text/plain", "send JSON");
-      const body: unknown = JSON.parse(await readBody(req));
+      const body: unknown = JSON.parse((await readBytes(req, REPORT.maxBodyBytes)).toString("utf8"));
       const bad = (e: z.ZodError) => json(res, { error: e.issues.map((i) => i.message).join("; ") }, 400);
       if (url.pathname === "/api/status") {
         const p = StatusChange.safeParse(body);
@@ -142,10 +170,30 @@ export function startReportServer(port: number = REPORT.port): Promise<string> {
         console.log(`${saved.company} | ${saved.title} → answered, back in the queue${saved.kept ? ` (${saved.kept} kept for other forms)` : ""}`);
         return json(res, { ok: true });
       }
+      if (url.pathname === "/api/profile") {
+        const p = SavedProfile.safeParse(body);
+        if (!p.success) return bad(p.error);
+        saveProfile(p.data.profile, p.data.version);
+        console.log("profile saved");
+        return json(res, { ok: true });
+      }
       if (url.pathname === "/api/show") {
         const p = Show.safeParse(body);
         if (!p.success) return bad(p.error);
         return json(res, { ok: await showForm(p.data.id) });
+      }
+      if (url.pathname === "/api/oscar/open" || url.pathname === "/api/oscar/pass") {
+        const p = Show.safeParse(body);
+        if (!p.success) return bad(p.error);
+        if (url.pathname === "/api/oscar/pass") {
+          notForMe(p.data.id);
+          return json(res, { ok: true });
+        }
+        const at = whereIs(loadQueue().entries.find((e) => e.job.id === p.data.id)?.job ?? { url: "" });
+        if (!at) return json(res, { error: "that posting is not on OSCARplus" }, 400);
+        // It drives the tool's window, so it waits its turn like any run.
+        if (currentRun()) throw new Busy("a run is using the tool's Chrome window right now. Try again when it is done.");
+        return json(res, { ok: await showPosting(at) });
       }
       if (url.pathname === "/api/policy") {
         const p = Policy.safeParse(body);
@@ -179,7 +227,7 @@ export function startReportServer(port: number = REPORT.port): Promise<string> {
       }
       send(res, 404, "text/plain", "not found");
     } catch (err) {
-      json(res, { error: err instanceof Error ? err.message : String(err) }, err instanceof Busy || err instanceof Stale ? 409 : 500);
+      json(res, { error: err instanceof Error ? err.message : String(err) }, err instanceof BadProfile ? 400 : err instanceof Busy || err instanceof Stale || err instanceof ProfileMoved || err instanceof NeedsPerson ? 409 : 500);
     }
   });
   return new Promise((resolve, reject) => {

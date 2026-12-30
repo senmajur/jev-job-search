@@ -20,7 +20,7 @@ is off until the user turns it on.
 | `/daily setup` | The questions below, then write `data/policy.json` after a yes. |
 | `/daily dry` or `/daily dry 3` | `npx jev daily --dry --target <n>` (3 when no number). Read the summary with them. |
 | `/daily run` | `npx jev daily`. They typed it, so that is their go for today's run. Read the summary back when it ends. |
-| `/daily schedule` or `/daily schedule 08:30` | `npx jev schedule install --at <time>` (09:00 when no time). Say: the Mac must be on and signed in at that time, the tool's Chrome window will open, `/daily pause` removes it again, and `/daily stop` stops a run that is working. |
+| `/daily schedule` or `/daily schedule 08:30` | `npx jev schedule install --at <time>` (09:00 when no time). Add `--every 3` (or another number of hours it offers) when they want new postings looked for through the day; every run shares the one daily number. Say: the computer must be on and signed in at that time, the tool's Chrome window will open, `/daily pause` removes it again, and `/daily stop` stops a run that is working. |
 | `/daily pause` | `npx jev schedule remove`. No further run starts by itself. Say that a run already working carries on. |
 | `/daily stop` | `npx jev daily --stop`. The run that is working finishes the application it is on and opens no other. Say that this does not remove the schedule; `/daily pause` does. |
 
@@ -45,6 +45,8 @@ question at a time:
 - Any employers to leave out?
 - A resume written for each job, and a cover letter where a form has a
   box for one? This takes longer per job.
+- At McMaster: read OSCARplus too (`oscar`)? The run then reads it first and
+  prepares documents. They still send each of those themselves (`/oscar`).
 - How much may JEV cost in a day? 50 cents is the default; a normal day
   is a few cents. Say that this limits JEV only: Claude is on their
   subscription, or on their own API key, and is not counted.
