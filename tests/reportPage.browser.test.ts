@@ -120,7 +120,7 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
     const auto = await page.evaluate<string>("document.querySelector('#s-auto').innerText");
     expect(auto).toMatch(/Apply automatically/);
     expect(auto).toMatch(/Save your daily rules below first/);
-    expect(auto).toMatch(/Your Mac has to be on/);
+    expect(auto).toMatch(/Your computer has to be on/);
     // The switch cannot be turned on before there are rules.
     expect(await page.evaluate<boolean>("document.querySelector('#autoOn').disabled")).toBe(true);
     await page.evaluate("(() => { document.querySelector('#pTarget').value = '7'; document.querySelector('#pExclude').value = 'Acme, Globex'; document.querySelector('#pSave').click(); })()");

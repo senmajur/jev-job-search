@@ -230,6 +230,12 @@ export const DISCOVER = {
       "https://raw.githubusercontent.com/vanshb03/Summer2027-Internships/dev/README.md",
     canadaSummer2027:
       "https://raw.githubusercontent.com/michelleokolie/canada-tech-internships-summer-2027/main/README.md",
+    canadianList2027:
+      "https://raw.githubusercontent.com/Bobwillrule/Canadian-Internship-List/main/README.md",
+    canadaTracker:
+      "https://raw.githubusercontent.com/fxtiion-sys/canada-tech-internships/main/README.md",
+    canadaCareerPages2027:
+      "https://raw.githubusercontent.com/whoshiringtech/Canada-Tech-Internships-2027/main/README.md",
     /** JobsWithPay public API: intern and entry-level tech jobs read from company job boards (no key). */
     jobsWithPay: "https://jobswithpay.com/api/v1/jobs/search",
   },
@@ -286,6 +292,8 @@ export const WANTS = {
   otherLevelFit: 0.2,
   /** A rated level at or above this confidence that is not a kind the person asked for skips the job. */
   levelSkipConfidence: 0.7,
+  /** A rated term at or above this confidence that is not one the person asked for skips the job. */
+  termSkipConfidence: 0.7,
 } as const;
 
 export const GRADUATION_MISMATCH_MULTIPLIER = 0.6;
@@ -572,6 +580,10 @@ export const DAILY = {
   systemdUnit: "jev-job-search-daily",
   windowsTask: "jev-job-search daily",
   at: "09:00",
+  /** The hours that may lie between two runs of one day, when the person asks for more than one. They share the day's limits. */
+  everyHours: [2, 3, 4, 6] as readonly number[],
+  /** No run starts at or after this hour, so none is left sending in the night. */
+  lastHour: 22,
 } as const;
 
 /** Signing in to job boards the person has an account on, and making an account where they allowed it (`src/accounts/`). */

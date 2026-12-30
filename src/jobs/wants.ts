@@ -21,6 +21,10 @@ export type Wants = {
   areas: string[];
   /** Employers the person does not want, as companyKey() gives them. */
   avoid?: string[];
+  /** Work terms, as "Summer 2027". Empty or left out means any. */
+  terms?: string[];
+  /** The shortest and longest work term, in months. */
+  termMonths?: { min: number; max: number };
 };
 
 export function wantsOf(profile: Pick<Profile, "preferences">): Wants {
@@ -34,6 +38,8 @@ export function wantsOf(profile: Pick<Profile, "preferences">): Wants {
     relocate: p.willingToRelocate === "yes",
     areas: (p.engineeringAreas ?? []).map((s) => s.trim()).filter(Boolean),
     avoid: (p.avoidCompanies ?? []).map(companyKey).filter(Boolean),
+    ...(p.terms?.length ? { terms: p.terms } : {}),
+    ...(p.termMonths ? { termMonths: p.termMonths } : {}),
   };
 }
 

@@ -3,7 +3,8 @@
  *   | Company | Role | Location | Apply | Date Posted |
  * Rows may start with "↳" (same company as the row above), carry 🔒 (closed),
  * 🛂 (no sponsorship) or 🇺🇸 (citizenship required), and link the apply
- * button as <a href=...> or [![Apply](badge)](url).
+ * button as <a href=...> or [![Apply](badge)](url). A list may also have a Term column, and may
+ * say how old a posting is ("14d") in place of its date.
  */
 import { DISCOVER } from "../config.js";
 import { getText } from "../util/http.js";
@@ -14,7 +15,7 @@ export function parseReadmeTable(markdown: string, source: string, now = new Dat
   const out: Job[] = [];
   let lastCompany = "";
   let headerSeen = false;
-  let cols: { company: number; role: number; location: number; apply: number; date: number } | null = null;
+  let cols: { company: number; role: number; location: number; apply: number; date: number; term: number } | null = null;
 
   for (const line of markdown.split(/\r?\n/)) {
     if (!line.trim().startsWith("|")) continue;
@@ -28,6 +29,7 @@ export function parseReadmeTable(markdown: string, source: string, now = new Dat
           location: lower.indexOf("location"),
           apply: lower.findIndex((c) => /apply|application|link/.test(c)),
           date: lower.findIndex((c) => /date|posted|age/.test(c)),
+          term: lower.indexOf("term"),
         };
         headerSeen = true;
         continue;
@@ -41,7 +43,7 @@ export function parseReadmeTable(markdown: string, source: string, now = new Dat
     if (companyRaw && companyRaw !== "↳") lastCompany = companyRaw;
     const roleRaw = cell(cols.role);
     const applyRaw = cell(cols.apply);
-    if (/🔒/.test(applyRaw) || /🔒/.test(roleRaw)) continue;
+    if (/🔒|\bclosed\b/iu.test(applyRaw) || /🔒/.test(roleRaw)) continue;
     const url = firstHref(applyRaw) ?? firstHref(roleRaw);
     if (!url || !company) continue;
     let sponsorship: Sponsorship = "unknown";
@@ -59,7 +61,7 @@ export function parseReadmeTable(markdown: string, source: string, now = new Dat
       ats: atsFromUrl(canonical),
       locations: splitLocations(clean(cell(cols.location))),
       postedAt: parseLooseDate(clean(cell(cols.date)), now),
-      terms: termsFromTitle(title),
+      terms: termsOf(title, clean(cell(cols.term))),
       sponsorship,
       degrees,
       category: null,
@@ -103,7 +105,7 @@ function firstHref(cell: string): string | null {
 }
 
 function clean(cell: string): string {
-  return decodeEntities(cell.replace(/<[^>]+>/g, " ").replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, " ").replace(/\*\*/g, ""))
+  return decodeEntities(cell.replace(/<[^>]+>/g, " ").replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, " ").replace(/(?<!!)\[([^\]]+)\]\(https?:[^)]*\)/g, "$1").replace(/\*\*/g, "").replace(/\\([()[\]|_*])/g, "$1"))
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -115,6 +117,12 @@ function splitLocations(s: string): string[] {
     .split(/<\/?br\s*\/?>|\n|;|\s\/\s|\|/)
     .map((x) => x.trim())
     .filter(Boolean);
+}
+
+/** The terms a row names: in its Term column when the list has one and it is filled, else in the title. */
+function termsOf(title: string, column: string): string[] {
+  const named = termsFromTitle(column);
+  return named.length ? named : termsFromTitle(title);
 }
 
 export function termsFromTitle(title: string): string[] {
@@ -136,6 +144,9 @@ export async function fetchReadmeSources(): Promise<Job[]> {
     ["canadian-2027", DISCOVER.sources.canadianInternships2027],
     ["vansh-2027", DISCOVER.sources.vanshSummer2027],
     ["canada-summer-2027", DISCOVER.sources.canadaSummer2027],
+    ["canadian-list-2027", DISCOVER.sources.canadianList2027],
+    ["canada-tracker", DISCOVER.sources.canadaTracker],
+    ["canada-career-pages-2027", DISCOVER.sources.canadaCareerPages2027],
   ];
   const out: Job[] = [];
   for (const [source, url] of pairs) {

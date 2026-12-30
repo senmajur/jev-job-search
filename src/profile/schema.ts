@@ -136,6 +136,10 @@ export const ProfileSchema = z.object({
     preferredLocations: z.array(z.string()),
     /** Which kinds of job to rank: internship, new_grad, part_time. Empty or left out means all. */
     roleTypes: z.array(z.enum(["internship", "new_grad", "part_time"])).optional(),
+    /** Work terms the person wants, as "Summer 2027". A posting that names only other terms is skipped. Left out means any term. */
+    terms: z.array(z.string().regex(/^(Winter|Spring|Summer|Fall) 20\d\d$/, 'write a term as "Summer 2027"')).optional(),
+    /** The shortest and longest work term the person can take, in months. A posting that states only other lengths is skipped. */
+    termMonths: z.object({ min: z.number().int().min(1).max(24), max: z.number().int().min(1).max(24) }).refine((m) => m.min <= m.max, "min is over max").optional(),
     /** Areas of engineering the person prefers, in order. Left out means no preference. */
     engineeringAreas: z.array(z.string()).optional(),
     /** Employers the person does not want, by name. Their jobs are skipped before anything is rated. */

@@ -22,6 +22,7 @@ const NOT_RERATED: readonly QueueStatus[] = KEPT_ON_REDISCOVERY.filter((s) => s 
 const CARRIED_OVER: readonly QueueStatus[] = KEPT_ON_REDISCOVERY.filter((s) => s !== "skipped" && s !== "failed");
 import { rateJob, type FitResult } from "./jobs/rate.js";
 import { avoidedCompany, companyKey, levelRefusedByTitle, wantsOf } from "./jobs/wants.js";
+import { termRefused } from "./jobs/terms.js";
 import { isEarlyByText, saysNoYears } from "./jobs/early.js";
 import { shortlist } from "./jobs/shortlist.js";
 import { COUNTRIES, countryCode, countriesNamed, countryOfPosting, normalizeCountry, postingCountries, workRightsReason } from "./jobs/countries.js";
@@ -329,7 +330,7 @@ export async function discover(profile: Profile, jev: JevClient, opts: DiscoverO
   // An account board counts when the person has an account there or allowed one, even if today's limit of new accounts is used up.
   const withAccount = (url: string) => (capabilityFor(url)?.verdict ?? "no") !== "no";
   for (const job of all) {
-    const reason = avoidedCompany(job.company, wants) ?? workRightsReason(job, profile.workAuthorization) ?? titledElsewhere(job, profile.workAuthorization) ?? preFilter(job, now, (url) => isWalled(url, learned), us, oldestFor(job, homes, opts.maxAgeDays), withAccount) ?? levelRefusedByTitle(job.title, wants);
+    const reason = avoidedCompany(job.company, wants) ?? workRightsReason(job, profile.workAuthorization) ?? titledElsewhere(job, profile.workAuthorization) ?? preFilter(job, now, (url) => isWalled(url, learned), us, oldestFor(job, homes, opts.maxAgeDays), withAccount) ?? levelRefusedByTitle(job.title, wants) ?? termRefused(job, wants);
     if (reason) decided.push({ job, fit: null, reason });
     else kept.push(job);
   }

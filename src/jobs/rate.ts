@@ -11,18 +11,22 @@ import { monthYearWords, sponsorshipLater, usStatus, type Profile } from "../pro
 import { locationTier, NON_SOFTWARE_TITLE, type LocationTier } from "./hardFilters.js";
 import { ageDays, type Job } from "./normalize.js";
 import { hashOf, type KeyedCache } from "../util/cache.js";
+import { termYearOf } from "./terms.js";
 import { LEVEL_WORDS, levelRefusedByTitle, placeMultiplier, wantsOf, type Level, type Wants } from "./wants.js";
 
 const LEVELS5 = ["None", "Weak", "Partial", "Strong", "Near exact"];
 
-/** The term criteria, worded for the candidate's own graduation year so the same code serves any class. */
-function termCriteria(gradMonth: number | undefined, gradYear: number): Record<string, string> {
+/**
+ * The term criteria, worded for the candidate's own graduation year so the same code serves any
+ * class. A student who graduates later than the term they want (`termYear`) is asked about that term.
+ */
+function termCriteria(gradMonth: number | undefined, gradYear: number, termYear = gradYear): Record<string, string> {
   const grad = monthYearWords(gradMonth, gradYear);
   return {
-    summer: `Summer ${gradYear} internship or co-op (roughly May to August ${gradYear})`,
+    summer: `Summer ${termYear} internship or co-op (roughly May to August ${termYear})`,
     new_grad: `Full-time role a candidate graduating in ${grad} could start by mid ${gradYear}`,
-    winter: `Winter or Spring ${gradYear} term (January to April ${gradYear})`,
-    earlier: `Fall ${gradYear - 1} or starts before January ${gradYear}`,
+    winter: `Winter or Spring ${termYear} term (January to April ${termYear})`,
+    earlier: `Fall ${termYear - 1} or starts before January ${termYear}`,
     other: "A different term, rolling with no term stated, or unclear",
   };
 }
@@ -35,7 +39,7 @@ export function fitQuestions(profile: Pick<Profile, "education"> & Partial<Pick<
   const year = edu?.gradYear ?? new Date().getUTCFullYear() + 1;
   return {
     ...FIT_QUESTIONS,
-    term: choice("Which term or start does this posting target?", termCriteria(month, year)),
+    term: choice("Which term or start does this posting target?", termCriteria(month, year, termYearOf(profile.preferences?.terms))),
     graduation_excluded: noul(`Does the posting require a graduation date or year of study that a candidate graduating in ${monthYearWords(month, year)} does not meet?`, {
       true: `It names a graduation window, class year or "returning to school after" rule that excludes ${monthYearWords(month, year)}`,
       false: `No graduation requirement is stated, or ${monthYearWords(month, year)} fits it`,
@@ -172,6 +176,7 @@ export function scoreFromAnswers(job: Job, answers: Record<string, Answer>, now 
   else if (c("work_auth").choice === "us_citizenship_required" && c("work_auth").confidence >= 0.5 && !us.citizen) skipReason = "US citizenship or clearance required";
   else if (job.ats === "other" && n("needs_account") > 0.9) skipReason = "needs an account to apply";
   else if (n("requires_references") > 0.85) skipReason = "references required";
+  else if (wrongTerm(c("term"), wants)) skipReason = `not for ${(wants.terms ?? []).join(" or ")}`;
   else if (levelRefusedByTitle(job.title, wants)) skipReason = levelRefusedByTitle(job.title, wants);
   else if (unwantedLevel(c("level"), wants)) skipReason = `${c("level").choice === "internship" ? "an internship" : "a full-time role"}, and you asked for ${wants.levels.map((l) => LEVEL_WORDS[l]).join(" or ")}`;
 
@@ -219,6 +224,12 @@ export function scoreFromAnswers(job: Job, answers: Record<string, Answer>, now 
 
   const decision: FitResult["decision"] = skipReason ? "skip" : scoreValue >= DISCOVER.applyThreshold ? "apply" : "below_threshold";
   return { score: scoreValue, decision, skipReason, reasons, components, locationTier: tier, answers };
+}
+
+/** True when the rating is sure the posting is for the months before a summer the person asked for, and they asked for nothing else. */
+function wrongTerm(term: ChoiceAnswer | undefined, w: Wants): boolean {
+  if (!term || !w.terms?.length || !w.terms.every((t) => /^Summer /.test(t))) return false;
+  return (term.choice === "winter" || term.choice === "earlier") && term.confidence >= WANTS.termSkipConfidence;
 }
 
 /** True when the rating is sure the job is a kind the person did not ask for. */

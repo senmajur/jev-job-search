@@ -282,13 +282,14 @@ program
 
 program
   .command("schedule <action>")
-  .description("Run `daily` by itself every day. install [--at HH:MM] | remove | status. Nothing is scheduled until you run install")
+  .description("Run `daily` by itself every day. install [--at HH:MM] [--every hours] | remove | status. Nothing is scheduled until you run install")
   .option("--at <time>", "the time of day, 24-hour", DAILY.at)
-  .action((action: string, o: { at: string }) => {
+  .option("--every <hours>", `look again every ${DAILY.everyHours.join(", ")} hours until the evening. All runs of a day share the day's limits`, int)
+  .action((action: string, o: { at: string; every?: number }) => {
     if (action === "install") {
       if (!loadPolicy()) return console.log(`Write your standing policy first: ${PATHS.policy} does not exist. Run /daily in Claude Code, or copy data/policy.example.json.`);
-      const s = installSchedule(o.at);
-      console.log(`Scheduled: \`jev daily\` runs every day at ${s.at} while this computer is on and you are signed in.\nWhat it prints goes to ${PATHS.dailyLog}. To stop it: npx jev schedule remove`);
+      const s = installSchedule(o.at, { every: o.every ?? null });
+      console.log(`Scheduled: \`jev daily\` runs every day at ${s.at}${o.every ? `, then every ${o.every} hours until ${DAILY.lastHour}:00,` : ""} while this computer is on and you are signed in.\nWhat it prints goes to ${PATHS.dailyLog}. To stop it: npx jev schedule remove`);
     } else if (action === "remove") {
       console.log(removeSchedule() ? "The schedule is removed. Nothing runs by itself now." : "No schedule was installed.");
     } else if (action === "status") {

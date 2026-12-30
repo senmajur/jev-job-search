@@ -56,7 +56,7 @@ export function automation(now = new Date()) {
     policyError,
     defaults: Policy.parse({}),
     limits: { maxTarget: DAILY.maxTarget, perBoard: DAILY.perBoard, perEmployerPerDay: DAILY.perEmployerPerDay, gapMinutes: DAILY.gapMs.map((ms) => ms / 60_000), maxMinutes: DAILY.maxMinutes },
-    schedule: { on: schedule.installed && schedule.loaded, at: schedule.at ?? DAILY.at, next: schedule.installed && schedule.at ? (nextRun(schedule.at, now)?.toISOString() ?? null) : null },
+    schedule: { on: schedule.installed && schedule.loaded, at: schedule.at ?? DAILY.at, every: schedule.every, choices: DAILY.everyHours, lastHour: DAILY.lastHour, next: schedule.installed && schedule.at ? (nextRun(schedule.at, now, schedule.every)?.toISOString() ?? null) : null },
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     today: loadDaily(localDay(now)),
     /** True while a daily run is working, and whether it was asked to stop after its current application. */
@@ -101,7 +101,7 @@ export function hasToken(req: Pick<IncomingMessage, "headers">, token: string): 
 
 const Answers = z.object({ id: z.string().min(1).max(64), answers: z.array(z.object({ question: z.string().min(1).max(700), answer: z.string().min(1).max(4000), remember: z.boolean().default(false) })).min(1).max(30) });
 const Show = z.object({ id: z.string().min(1).max(64) });
-const Schedule = z.object({ on: z.boolean(), at: z.string().max(5).optional() });
+const Schedule = z.object({ on: z.boolean(), at: z.string().max(5).optional(), every: z.number().int().nullable().optional() });
 const MailAnswer = z.object({ id: z.string().min(1).max(128), jobId: z.string().max(64).optional(), kind: ReplyKind.optional() });
 
 /** Starts the server and returns the address it listens on. */
@@ -159,7 +159,7 @@ export function startReportServer(port: number = REPORT.port): Promise<string> {
         if (!p.success) return bad(p.error);
         if (p.data.on) {
           if (!loadPolicy()) return json(res, { error: "save your daily rules first" }, 400);
-          const s = installSchedule(p.data.at ?? DAILY.at);
+          const s = installSchedule(p.data.at ?? DAILY.at, { every: p.data.every ?? null });
           console.log(`daily run scheduled at ${s.at}`);
         } else {
           removeSchedule();

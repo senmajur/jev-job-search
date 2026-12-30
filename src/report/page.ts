@@ -123,9 +123,9 @@ ${embedded}
     const last = auto.today.length ? auto.today[auto.today.length - 1] : null;
     $("#auto").innerHTML =
       '<div class="item"><h4>Apply automatically</h4>' +
-      '<p><label><input type="checkbox" id="autoOn"' + (sch.on ? " checked" : "") + (auto.policy ? "" : " disabled") + '> Run every day at </label> <input type="time" id="autoAt" value="' + esc(sch.at) + '" style="width:auto"> <span class="note">' + esc(auto.timezone) + "</span></p>" +
+      '<p><label><input type="checkbox" id="autoOn"' + (sch.on ? " checked" : "") + (auto.policy ? "" : " disabled") + '> Run every day from </label> <input type="time" id="autoAt" value="' + esc(sch.at) + '" style="width:auto"> <select id="autoEvery" style="width:auto"><option value="">once a day</option>' + (sch.choices || []).map((n) => '<option value="' + n + '"' + (n === sch.every ? " selected" : "") + ">then every " + n + " hours</option>").join("") + '</select> <span class="note">' + esc(auto.timezone) + "</span></p>" +
       (sch.on && sch.next ? "<p>Next run: <b>" + esc(new Date(sch.next).toLocaleString()) + "</b></p>" : '<p class="note">' + (auto.policy ? "Off. Nothing runs by itself." : "Save your daily rules below first.") + "</p>") +
-      '<p class="note">Your Mac has to be on and you signed in at that time. The tool\u2019s Chrome window opens while it works.</p>' +
+      '<p class="note">Your computer has to be on and you signed in. Runs of one day share the same limits, so running often finds new postings sooner and sends no more. The tool\u2019s Chrome window opens while it works.</p>' +
       (sch.on ? '<button class="btn quiet" id="autoPause">Pause future runs</button>' : "") +
       (auto.running ? (auto.stopAsked ? '<p class="warn">A run is working now and was asked to stop. It finishes the application it is on.</p>' : '<p>A run is working now. <button class="btn quiet" id="autoStop">Stop it after this application</button></p>') : "") +
       (sch.on ? '<p class="note">Pausing removes the schedule. It does not stop a run that is already working.</p>' : "") + '<span class="saved" id="saved-auto"></span></div>' +
@@ -215,7 +215,7 @@ ${embedded}
     if (t.id === "autoPause") { await act("/api/schedule", { on: false }, "saved-auto"); return; }
     if (t.id === "autoStop") { await act("/api/stop", {}, "saved-auto"); return; }
   });
-  document.addEventListener("change", (e) => { if (e.target.id === "autoOn" || (e.target.id === "autoAt" && $("#autoOn").checked)) act("/api/schedule", { on: $("#autoOn").checked, at: $("#autoAt").value }, "saved-auto"); });
+  document.addEventListener("change", (e) => { if (e.target.id === "autoOn" || ((e.target.id === "autoAt" || e.target.id === "autoEvery") && $("#autoOn").checked)) act("/api/schedule", { on: $("#autoOn").checked, at: $("#autoAt").value, every: Number($("#autoEvery").value) || null }, "saved-auto"); });
   document.addEventListener("change", (e) => { const s = e.target.closest("select[data-id]"); if (s) save(s.dataset.id, { status: s.value, was: s.dataset.was }); const n = e.target.closest("textarea[data-notes]"); if (n) save(n.dataset.notes, { notes: n.value }); });
   $("#q").addEventListener("input", (e) => { q = e.target.value; render(); });
   async function load() {
