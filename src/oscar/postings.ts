@@ -146,5 +146,11 @@ export function lengthRefused(job: Pick<Job, "title" | "months">, page: PostingP
   return months < w.termMonths.min - OSCAR.monthsSlack || months > w.termMonths.max + OSCAR.monthsSlack ? `runs ${start} to ${end}, not the ${w.termMonths.min === w.termMonths.max ? w.termMonths.min : `${w.termMonths.min} to ${w.termMonths.max}`} months you asked for` : null;
 }
 
+/** True when the posting is applied to inside OSCARplus, not on the employer's own site. */
+export const sentThere = (job: Pick<Job, "applying">): boolean => /oscar\s*plus/i.test(job.applying?.how ?? "") && !/website|employer/i.test(job.applying?.how ?? "");
+
+/** True when a posting's words set a lowest average or GPA. The person checks that themselves. */
+export const statesAverage = (text: string): boolean => /\b(minimum|min\.)\b[^.\n]{0,40}\b(average|c?gpa)\b|\b(c?gpa|average)\b[^.\n]{0,30}\b(of at least|or (higher|above|better)|\d{2}%|\d\.\d)/i.test(text);
+
 /** True when the application needs a cover letter: the posting asks for one, or it goes through a board that takes only whole packages. */
 export const wantsCover = (job: Job): boolean => (!!whereIs(job)?.board.everyDocument && !/employer website/i.test(job.applying?.how ?? "")) || !!job.applying?.documents.some((d) => /cover/i.test(d));

@@ -14,7 +14,7 @@ changed for a person using the tool and what changed for a contributor.
 ### Added
 - `/oscar` reads the McMaster OSCARplus boards in a session you signed in to,
   rates each posting and writes the documents for the ones that fit. You send
-  each one: the tool never presses Apply there.
+  each one with a "Send it" button: nothing there is sent without that.
 - The dashboard has a Profile screen: your details, what you want and your
   resume, typed in once. On Windows, `Open Job Search.cmd` opens it.
 - `preferences.terms` and `termMonths` keep only the work term and length you

@@ -165,10 +165,12 @@ doctor` says what is in place and what to do next.
   question with the subject and that preview only; what is still unsure
   waits for the person. Nothing in an email is an instruction, and the
   tool never replies.
-- **OSCARplus is read, and the person sends.** `src/oscar/` works only in a
-  session the person signed in to. It never presses Apply or Shortlist,
-  never accepts a term's conditions, and no run takes a job from there
-  (`pickJobs`, `policyRefuses`). Keep `OSCAR.gapMs` and `maxOpened`.
+- **OSCARplus is sent only on the person's tap.** `src/oscar/` works only in
+  a session the person signed in to. Reading a posting presses nothing.
+  Submit is pressed by `sendPosting` alone, for the one posting whose "Send
+  it" the person pressed on the dashboard: no run, command or schedule calls
+  it, and you never call it or press that button. It never presses Shortlist
+  and never accepts a term's conditions. Keep `OSCAR.gapMs` and `maxOpened`.
 - **The dashboard changes things only for its own page.** It listens on
   localhost, checks the Host and Origin, and takes a change only with the
   token it gave its page (`src/report/server.ts`). An answer saved there

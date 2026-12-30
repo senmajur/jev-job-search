@@ -184,7 +184,7 @@ export const blankProfile = (): Record<string, unknown> => ({
 });
 
 const versionOf = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 16);
-export type ProfileFiles = { profile?: string; resume?: string };
+export type ProfileFiles = { profile?: string; resume?: string; transcript?: string };
 
 /** What the screen draws: the profile as it is on disk, and a mark of the file it was read from. */
 export function profileForForm(files: ProfileFiles = {}): { exists: boolean; version: string; profile: unknown; parts: Part[]; resume: boolean } {
@@ -240,18 +240,27 @@ export class BadProfile extends Error {
 
 /** Keeps a resume the person gave the screen as the one that is sent. A profile that points somewhere else is pointed at it. Says the mark of the profile before and after, so a page that had it open can go on. */
 export function saveResume(pdf: Buffer, files: ProfileFiles = {}): { was: string; version: string } {
+  return saveFile("resume", pdf, files);
+}
+
+/** The same for an unofficial transcript, for the applications that ask for one. */
+export function saveTranscript(pdf: Buffer, files: ProfileFiles = {}): { was: string; version: string } {
+  return saveFile("transcript", pdf, files);
+}
+
+function saveFile(kind: "resume" | "transcript", pdf: Buffer, files: ProfileFiles): { was: string; version: string } {
   if (pdf.subarray(0, 5).toString("latin1") !== "%PDF-") throw new BadProfile(["that file is not a PDF"]);
   if (pdf.length > DOCUMENTS.maxResumeBytes) throw new BadProfile([`the PDF is over ${Math.round(DOCUMENTS.maxResumeBytes / 1_000_000)} MB, more than most forms take`]);
-  const to = files.resume ?? DOCUMENTS.resume;
+  const to = files[kind] ?? DOCUMENTS[kind];
   const file = files.profile ?? PATHS.profile;
   return withStore(() => {
     writeAtomic(to, pdf);
     if (!existsSync(file)) return { was: "", version: "" };
     const text = readFileSync(file, "utf8");
     const was = versionOf(text);
-    const raw = JSON.parse(text) as { resume?: { path?: string; filename?: string } };
-    if (raw.resume?.path === to) return { was, version: was };
-    const next = { ...raw, resume: { filename: "Resume.pdf", ...raw.resume, path: to } };
+    const raw = JSON.parse(text) as Record<"resume" | "transcript", { path?: string; filename?: string } | undefined>;
+    if (raw[kind]?.path === to) return { was, version: was };
+    const next = { ...raw, [kind]: kind === "resume" ? { filename: "Resume.pdf", ...raw.resume, path: to } : { path: to } };
     ProfileSchema.parse(next);
     const whole = JSON.stringify(next, null, 2) + "\n";
     writeAtomic(file, whole);

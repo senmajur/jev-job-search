@@ -165,7 +165,7 @@ The longer version, with what it handles and what it leaves to you, is in [docs/
 | **`/tailor <job id> [--cover]`** | Writes a one-page resume for the job, and with `--cover` a cover letter. Every number and name in the draft is checked against your profile in code. |
 | **`/outreach <job id>`** | Finds up to 3 people worth contacting about the job from public pages (X, blogs, talks, GitHub, news, LinkedIn posts) and writes a short message to copy for each. Needs `ANTHROPIC_API_KEY` in `.env`. It never sends anything and never invents a person. |
 | **`/daily`** | A few applications a day with nobody watching, inside a standing policy you write and limits meant to look like one careful person. Nothing is scheduled until you say so. [docs/DAILY.md](docs/DAILY.md) |
-| **`/oscar`** | For McMaster students: reads the OSCARplus boards, rates each posting and writes the documents for the ones that fit. You sign in, and you send each one. |
+| **`/oscar`** | For McMaster students: reads the OSCARplus boards, rates each posting and writes the documents for the ones that fit. You sign in, and each one is sent only when you press "Send it". |
 | **`/accounts`** | Lets the tool apply on Workday, where every employer wants its own account. In progress, off until you turn it on. |
 | **`/inbox`** | Reads your connected Gmail, read-only, for replies to applications: the sender, the subject and Gmail's own preview, never the body. In progress. |
 | **`/expand`** | Proposes projects and facts from the public places your profile links to. Nothing is added without your yes. |

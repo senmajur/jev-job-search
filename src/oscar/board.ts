@@ -86,6 +86,40 @@ const onSite = (url: string): boolean => {
   }
 };
 
+// What follows sends one application, and runs only on the person's own tap (src/oscar/send.ts).
+const APPLY = `() => { const b = document.querySelector("main button.applyButton, main .applyButton button"); if (!b) return false; b.click(); return true; }`;
+const APPLY_PAGE = `() => {
+  const main = document.querySelector("main");
+  const form = document.querySelector("#applyToPostingForm");
+  const send = form && form.querySelector("input[type=submit].sel_SubmitApplications");
+  return {
+    there: !!main && /APPLICATION REQUIREMENTS/i.test(main.textContent),
+    selects: send ? [...form.querySelectorAll("select[id^=requiredInPackage]")].map((s) => ({ type: s.id.slice(17), options: [...s.options].map((o) => ({ value: o.value, text: o.text.replace(/\\s+/g, " ").trim() })) })) : null,
+  };
+}`;
+const TO_UPLOAD = `() => { const a = [...document.querySelectorAll("main a")].find((a) => /upload/i.test(a.textContent) && /buildForm/.test(a.getAttribute("onclick") || "")); if (!a) return false; a.click(); return true; }`;
+const UPLOAD_PAGE = `() => !!document.querySelector("#fileUploadForm #docName") && !!document.querySelector("#fileUpload_docUpload")`;
+const NAME_UPLOAD = `(name, type) => {
+  const box = document.querySelector("#docName"), kind = document.querySelector("#docType");
+  if (!box || !kind || ![...kind.options].some((o) => o.value === type)) return false;
+  box.value = name; kind.value = type;
+  if (window.jQuery) window.jQuery(kind).trigger("change"); else kind.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}`;
+const UPLOADED = `() => { const h = document.querySelector("#fileUploadForm input[name=docUploaded]"), b = document.querySelector("#submitFileUploadFormBtn"); return !!h && !!h.value && !!b && !b.disabled; }`;
+const SAVE_UPLOAD = `() => { document.querySelector("#submitFileUploadFormBtn").click(); return true; }`;
+const FILL_PACKAGE = `(name, picks) => {
+  const form = document.querySelector("#applyToPostingForm");
+  const radio = form.querySelector("input[name=applyOption][value=customPkg]"), box = form.querySelector("input[name=packageName]");
+  if (!radio || !box) return false;
+  radio.click(); box.value = name;
+  for (const [type, value] of picks) form.querySelector("#requiredInPackage" + type).value = value;
+  return radio.checked && box.value === name && picks.every(([type, value]) => form.querySelector("#requiredInPackage" + type).value === value);
+}`;
+const SUBMIT = `() => { document.querySelector("#applyToPostingForm input[type=submit].sel_SubmitApplications").click(); return true; }`;
+
+export type PackageSelect = { type: string; options: { value: string; text: string }[] };
+
 export type Board = { name: string; page: string; searches: readonly string[] };
 
 export class Oscar {
@@ -165,6 +199,74 @@ export class Oscar {
     await this.pause();
     const got = PostingPage.safeParse(await this.page.call<unknown>(READ, number).catch(() => null));
     return got.success && got.data.length ? got.data : null;
+  }
+
+  private async when(script: string, ms: number = OSCAR.pageMs, ...args: unknown[]): Promise<boolean> {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      await sleep(400);
+      if (await this.page.call<boolean>(script, ...args).catch(() => false)) return true;
+    }
+    return false;
+  }
+
+  /** Opens a posting's application page. `selects` is null while OSCARplus says documents are missing. */
+  async applyPage(board: Board, number: string): Promise<{ selects: PackageSelect[] | null }> {
+    if (!(await this.show(board, number))) throw new NeedsPerson("changed", "That posting did not open. It may have closed.");
+    await this.pause();
+    type Seen = { there: boolean; selects: PackageSelect[] | null };
+    if (await this.page.call<boolean>(APPLY)) {
+      for (let i = 0; i < 50; i++) {
+        await sleep(400);
+        const seen = await this.page.call<Seen>(APPLY_PAGE).catch(() => null);
+        if (seen?.there) return { selects: seen.selects };
+      }
+    }
+    throw new NeedsPerson("changed", "The application page did not open the way the tool knows. Nothing was sent.");
+  }
+
+  /** Uploads one file from the application page that is open. */
+  async upload(name: string, type: string, file: string): Promise<void> {
+    const fail = () => new NeedsPerson("changed", `"${name}" could not be uploaded to OSCARplus. Nothing was sent.`);
+    await this.pause();
+    if (!(await this.page.call<boolean>(TO_UPLOAD)) || !(await this.when(UPLOAD_PAGE))) throw fail();
+    if (!(await this.page.call<boolean>(NAME_UPLOAD, name, type))) throw fail();
+    if (!(await this.page.setFiles("#fileUpload_docUpload", [file])) || !(await this.when(UPLOADED, OSCAR.uploadMs))) throw fail();
+    await this.page.call(SAVE_UPLOAD);
+    for (let i = 0; i < 50; i++) {
+      await sleep(400);
+      if ((await this.page.call<boolean>(UPLOAD_PAGE).catch(() => true)) === false) return;
+    }
+    throw fail();
+  }
+
+  /** Puts the named documents in a new package and reads the choices back. False means nothing may be sent. */
+  async fillPackage(name: string, picks: [string, string][]): Promise<boolean> {
+    return this.page.call<boolean>(FILL_PACKAGE, name, picks);
+  }
+
+  /** Presses Submit Application. Whatever happens next, the application may now be with the employer. */
+  async submit(): Promise<void> {
+    await this.pause();
+    await this.page.call(SUBMIT);
+    await sleep(3_000);
+  }
+
+  /** True when the board's own list marks this posting as applied to. */
+  async marked(board: Board, number: string, terms?: string[]): Promise<boolean> {
+    await this.toBoard(board);
+    let yes = false;
+    for (const [i, name] of (await this.searches(board, terms)).entries()) {
+      if (i) await this.toBoard(board);
+      await this.search(name, async (list) => {
+        const at = list.headings.findIndex((h) => /^app(lication)? status$/i.test(h.trim()));
+        const row = list.rows.find((r) => r.number === number);
+        if (row && /appl/i.test(row.cells[at] ?? "")) yes = true;
+        return !row;
+      });
+      if (yes) break;
+    }
+    return yes;
   }
 
   /** Opens one posting for the person and brings it to the front. They press Apply. */

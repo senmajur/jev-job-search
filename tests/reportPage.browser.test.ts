@@ -23,7 +23,7 @@ import { dropProfile } from "./dropProfile.js";
 
 const TOKEN = "made-up-token-for-the-test";
 const needs: Needs = {
-  oscar: [{ id: "0123456789abcdef", company: "Umbrella", title: "Software Co-op", number: "100001", board: "Engineering co-op", deadline: "2027-01-20", score: 0.8, how: "OscarPlus", needs: ["Resume", "Transcript"], website: "https://jobs.example.com/umbrella", extra: "Apply in both places.", resume: true, cover: true, coverWanted: true }],
+  oscar: [{ id: "0123456789abcdef", company: "Umbrella", title: "Software Co-op", number: "100001", board: "Engineering co-op", deadline: "2027-01-20", score: 0.8, how: "OscarPlus", needs: ["Resume", "Transcript"], website: "https://jobs.example.com/umbrella", extra: "Apply in both places.", resume: true, cover: true, coverWanted: true, sendable: false, average: false }],
   oscarProblems: ["Engineering co-op postings are closed to you: You have not accepted terms and conditions for this term yet."],
   waiting: [{ id: "w1", company: "Globex", title: "Software Intern", todo: "type the code the board emailed you, then click Submit", reason: "the board emailed you a code", mail: "https://mail.google.com/mail/u/0/#search/greenhouse", open: true }],
   questions: [

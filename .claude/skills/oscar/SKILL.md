@@ -10,17 +10,18 @@ effort: low
 
 The tool reads OSCARplus, rates each posting like any other job, and writes
 a resume (and a cover letter where one is needed) for the ones that fit.
-**The user sends each one.** The tool never presses Apply there.
+**The user sends each one**, with "Send it" on the dashboard. The tool then
+uploads the documents, makes the package and submits, once.
 
 | They type | You do |
 |---|---|
 | `/oscar` | `npx jev oscar list`. Say what waits, soonest deadline first. |
 | `/oscar signin` | Show `npx jev oscar signin` in a `bash` block for them to run. The tool's Chrome opens and waits five minutes for them to sign in with their own McMaster account. |
 | `/oscar check` | `npx jev oscar check`. Reads both boards, rates what is new, writes documents. A few minutes: it pauses between pages. |
-| `/oscar open <id>` | `npx jev oscar open <id>`. Brings that posting to the front of the tool's Chrome. They press Apply. |
+| `/oscar open <id>` | `npx jev oscar open <id>`. Brings that posting to the front of the tool's Chrome, to apply by hand. |
 
 Everything is also on the dashboard (`/report`, Needs you): the documents,
-"Open it on OSCARplus", "I sent it" and "Not for me". With "Read OSCARplus
+"Send it" (only where OSCARplus itself takes the application), "Open it on OSCARplus", "I sent it" and "Not for me". With "Read OSCARplus
 too" ticked in the daily rules, each daily run checks it first.
 
 ## What to tell them
@@ -37,5 +38,5 @@ too" ticked in the daily rules, each daily run checks it first.
 ## What you never do
 
 - Never sign in for them, and never ask for their password or a code.
-- Never accept a condition, press Apply or Shortlist, or upload a file.
+- Never accept a condition, press "Send it", Apply or Shortlist, or upload a file.
 - Never mark one as sent unless they say they sent it.

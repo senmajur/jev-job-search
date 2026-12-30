@@ -513,6 +513,8 @@ export const DOCUMENTS = {
   notes: path.join(ROOT, "data", "resume.local.md"),
   /** The resume that is sent, where the dashboard and /setup put it. */
   resume: path.join(ROOT, "documents", "resume.pdf"),
+  /** The transcript the dashboard keeps, for the applications that ask for one. */
+  transcript: path.join(ROOT, "documents", "transcript.pdf"),
   /** The largest resume the dashboard takes. Greenhouse, Lever and Ashby refuse bigger files. */
   maxResumeBytes: 5_000_000,
   /** The longest those words may run, in characters. */
@@ -720,6 +722,10 @@ export const OSCAR = {
   monthsSlack: 1.3,
   /** The largest file OSCARplus takes. */
   maxFileBytes: 1_000_000,
+  /** OSCARplus's own numbers for the kinds of document it takes, as its upload form and its package form use them. */
+  docTypes: { cover: "17", resume: "18", transcript: "91" },
+  /** How long one upload may take. */
+  uploadMs: 90_000,
 } as const;
 
 export const REPORT = {

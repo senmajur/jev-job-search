@@ -17,7 +17,7 @@ import { mailSearchUrl, waitingWords } from "../run/assist.js";
 import { documentsFor } from "../documents/tailor.js";
 import type { Job } from "../jobs/normalize.js";
 import { loadLastCheck, waitingOnOscar } from "../oscar/check.js";
-import { isOscar, wantsCover, whereIs } from "../oscar/postings.js";
+import { isOscar, sentThere, statesAverage, wantsCover, whereIs } from "../oscar/postings.js";
 import { localDay } from "../run/daily.js";
 import { withStore, writeAtomic } from "../util/store.js";
 
@@ -25,7 +25,7 @@ import { withStore, writeAtomic } from "../util/store.js";
 export type Question = { question: string; kind: "ask" | "profile" | "sign"; options: string[]; canRemember: boolean; note: string };
 
 /** A posting on OSCARplus that fits: the person sends it, with the documents written for it. */
-export type OscarItem = { id: string; company: string; title: string; number: string; board: string; deadline: string | null; score: number | null; how: string; needs: string[]; website: string; extra: string; resume: boolean; cover: boolean; coverWanted: boolean };
+export type OscarItem = { id: string; company: string; title: string; number: string; board: string; deadline: string | null; score: number | null; how: string; needs: string[]; website: string; extra: string; resume: boolean; cover: boolean; coverWanted: boolean; sendable: boolean; average: boolean };
 
 export type Needs = {
   oscar: OscarItem[];
@@ -54,7 +54,7 @@ function oscarItem(e: QueueEntry): OscarItem {
   const at = whereIs(e.job as Job);
   const docs = documentsFor(e.job.id);
   const a = e.job.applying;
-  return { id: e.job.id, company: e.job.company, title: e.job.title, number: at?.number ?? "", board: at?.board.name ?? "", deadline: e.job.deadline ?? null, score: e.fit?.score ?? null, how: a?.how ?? "", needs: a?.documents ?? [], website: a?.website ?? "", extra: a?.extra ?? "", resume: !!docs, cover: !!docs?.cover, coverWanted: wantsCover(e.job as Job) };
+  return { id: e.job.id, company: e.job.company, title: e.job.title, number: at?.number ?? "", board: at?.board.name ?? "", deadline: e.job.deadline ?? null, score: e.fit?.score ?? null, how: a?.how ?? "", needs: a?.documents ?? [], website: a?.website ?? "", extra: a?.extra ?? "", resume: !!docs, cover: !!docs?.cover, coverWanted: wantsCover(e.job as Job), sendable: !!docs && sentThere(e.job as Job), average: statesAverage(e.job.description ?? "") };
 }
 
 export function buildNeeds(entries: QueueEntry[], o: { report?: typeof loadReport; inboxFile?: string; oscarFile?: string } = {}): Needs {

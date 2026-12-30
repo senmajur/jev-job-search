@@ -33,8 +33,8 @@ five screens:
     mail at a search for it. They do it, then `/resume`.
   - a form clicked and never confirmed: "I got a confirmation", or "It was
     not sent".
-  - an OSCARplus posting that fits: its documents, "Open it on OSCARplus",
-    "I sent it" and "Not for me". They press Apply there themselves
+  - an OSCARplus posting that fits: its documents, "Send it", "Open it on OSCARplus",
+    "I sent it" and "Not for me". "Send it" is their tap to send that one; never press it for them
     (`/oscar`).
   - an email the tool could not place: they pick the application and what
     it says.

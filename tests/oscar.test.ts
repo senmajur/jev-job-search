@@ -6,10 +6,11 @@ import { describe, expect, it } from "vitest";
 import { OSCAR, PATHS } from "../src/config.js";
 import { NeedsPerson } from "../src/oscar/board.js";
 import { notForMe, readBoards, refusedByList, waitingOnOscar } from "../src/oscar/check.js";
-import { forTerm, isOscar, jobsFrom, lengthRefused, oscarDate, postingUrl, wantsCover, whereIs, withPage, type ListPage, type PostingPage } from "../src/oscar/postings.js";
+import { statesAverage, forTerm, isOscar, jobsFrom, lengthRefused, oscarDate, postingUrl, wantsCover, whereIs, withPage, type ListPage, type PostingPage } from "../src/oscar/postings.js";
+import { packageFor, sendWith } from "../src/oscar/send.js";
 import { mergeDecided } from "../src/discover.js";
 import { jobId, type Job } from "../src/jobs/normalize.js";
-import { loadQueue } from "../src/jobs/queue.js";
+import { entryFor, loadQueue, mutateQueue } from "../src/jobs/queue.js";
 import type { FitResult } from "../src/jobs/rate.js";
 import { wantsOf } from "../src/jobs/wants.js";
 import { loadProfile } from "../src/profile/schema.js";
@@ -72,6 +73,39 @@ describe("reading OSCARplus", () => {
     expect(lengthRefused(at("Software Co-op"), dates("May 3, 2027", "April 28, 2028"), w)).toMatch(/not the 4 months/);
     expect(lengthRefused(at("Software Co-op"), dates("May, 15th, 2027 or June, 14th, 2027", "August, 6th, 2027 or September 3rd, 2027"), w)).toBeNull();
     expect(lengthRefused(at("Software Co-op"), pageOf(), w)).toBeNull();
+  });
+});
+
+describe("what one-tap sending will not do", () => {
+  const entry = (how: string, documents: string[]) => ({ job: { ...jobsFrom("ssc", list(row("100001", "Software Co-op")))[0]!, applying: { how, documents, website: "", extra: "" } } }) as unknown as Parameters<typeof packageFor>[0];
+  const written = { resume: PATHS.profileExample, cover: PATHS.profileExample };
+
+  it("leaves to the person what it cannot do whole", () => {
+    expect(() => packageFor(entry("Apply on Employer website", ["Resume"]), example, written)).toThrow(/employer's own site/);
+    expect(() => packageFor(entry("Apply on OSCARplus", ["Resume", "Other"]), example, written)).toThrow(/Other/);
+    expect(() => packageFor(entry("Apply on OSCARplus", ["Resume", "Unofficial Transcript"]), { ...example, transcript: undefined }, written)).toThrow(/transcript/);
+    expect(() => packageFor(entry("Apply on OSCARplus", ["Resume"]), example, null)).toThrow(/not written/);
+    expect(packageFor(entry("Apply on OSCARplus", ["Resume"]), example, written).map((d) => d.kind)).toEqual(["resume"]);
+  });
+
+  it("never presses Submit again when OSCARplus does not show the application", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "jev-oscar-"));
+    const files = { queue: path.join(dir, "queue.json"), rows: path.join(dir, "all.csv") };
+    const job = entry("Apply on OSCARplus", ["Resume"]).job as Job;
+    mutateQueue((q) => void (q.entries = [{ ...entryFor(job, null, null), status: "needs_review" }]), files.queue);
+    let clicks = 0;
+    const name = () => packageFor({ job } as Parameters<typeof packageFor>[0], example, written)[0]!.name;
+    const oscar = { applyPage: async () => ({ selects: [{ type: "18", options: [{ value: "9", text: name() }] }] }), upload: async () => undefined, fillPackage: async () => true, submit: async () => void clicks++, marked: async () => false };
+    const send = () => sendWith(oscar, job.id, example, written, files, new Date(2026, 11, 30));
+    expect((await send()).say).toMatch(/did not show it as applied/);
+    expect(loadQueue(files.queue).entries[0]?.status).toBe("submission_unknown");
+    await expect(send()).rejects.toThrow(/not waiting/);
+    expect(clicks).toBe(1);
+  });
+
+  it("flags a stated minimum average", () => {
+    expect(statesAverage("Have a minimum average of 70% GPA (B-).")).toBe(true);
+    expect(statesAverage("We work on average with small teams.")).toBe(false);
   });
 });
 

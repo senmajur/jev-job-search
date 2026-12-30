@@ -133,7 +133,7 @@ export const rater = (jev: JevClient, profile: Profile) => {
 /** The postings that wait for the person, soonest deadline first. One whose deadline has passed is left out. */
 export function waitingOnOscar(entries: QueueEntry[], today: string): QueueEntry[] {
   return entries
-    .filter((e) => isOscar(e.job) && e.status === "needs_review" && !(e.job.deadline && e.job.deadline < today))
+    .filter((e) => isOscar(e.job) && (e.status === "needs_review" || e.status === "queued") && !(e.job.deadline && e.job.deadline < today))
     .sort((a, b) => (a.job.deadline ?? "9999").localeCompare(b.job.deadline ?? "9999") || (b.fit?.score ?? 0) - (a.fit?.score ?? 0));
 }
 
@@ -162,7 +162,7 @@ export function notForMe(id: string, files: Files = {}): QueueEntry {
   return withStore(() => {
     const e = mutateQueue((q) => {
       const was = q.entries.find((x) => x.job.id === id);
-      if (!was || !isOscar(was.job) || was.status !== "needs_review") throw new Error("that posting is not waiting for you any more. Reload the page.");
+      if (!was || !isOscar(was.job) || (was.status !== "needs_review" && was.status !== "queued")) throw new Error("that posting is not waiting for you any more. Reload the page.");
       return updateEntry(q, id, { status: "skipped", statusReason: "you passed on it" });
     }, files.queue);
     saveRows(upsertEntries(loadRows(files.rows), [e]), files.rows);

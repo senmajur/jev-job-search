@@ -15,10 +15,11 @@ import { loadRows, saveRows, upsertEntry } from "../log/csv.js";
 import { NeedsPerson } from "../oscar/board.js";
 import { notForMe } from "../oscar/check.js";
 import { whereIs } from "../oscar/postings.js";
+import { sendPosting } from "../oscar/send.js";
 import { showPosting } from "../oscar/show.js";
 import { loadDaily, localDay, requestStop, stopRequested } from "../run/daily.js";
 import { settleReview } from "../run/inbox.js";
-import { BadProfile, ProfileMoved, profileForForm, saveProfile, saveResume } from "../profile/form.js";
+import { BadProfile, ProfileMoved, profileForForm, saveProfile, saveResume, saveTranscript } from "../profile/form.js";
 import { loadPolicy, Policy } from "../run/policy.js";
 import { installSchedule, nextRun, removeSchedule, scheduleStatus } from "../run/schedule.js";
 import { currentRun, withStore, writeAtomic } from "../util/store.js";
@@ -144,11 +145,11 @@ export function startReportServer(port: number = REPORT.port): Promise<string> {
       if (req.method !== "POST") return send(res, 405, "text/plain", "not allowed");
       // A change needs the token the page was given, as JSON: a form on another site can send neither.
       if (!hasToken(req, token)) return send(res, 403, "text/plain", "forbidden");
-      if (url.pathname === "/api/resume") {
+      if (url.pathname === "/api/resume" || url.pathname === "/api/transcript") {
         // A PDF body cannot come from another site's form, and the token is checked above.
         if (!/^application\/pdf/.test(String(req.headers["content-type"] ?? ""))) return send(res, 415, "text/plain", "send a PDF");
-        const marks = saveResume(await readBytes(req, DOCUMENTS.maxResumeBytes + 1));
-        console.log("resume saved");
+        const marks = (url.pathname === "/api/resume" ? saveResume : saveTranscript)(await readBytes(req, DOCUMENTS.maxResumeBytes + 1));
+        console.log(`${url.pathname.slice(5)} saved`);
         return json(res, { ok: true, ...marks });
       }
       if (!/^application\/json/.test(String(req.headers["content-type"] ?? ""))) return send(res, 415, "text/plain", "send JSON");
@@ -182,7 +183,7 @@ export function startReportServer(port: number = REPORT.port): Promise<string> {
         if (!p.success) return bad(p.error);
         return json(res, { ok: await showForm(p.data.id) });
       }
-      if (url.pathname === "/api/oscar/open" || url.pathname === "/api/oscar/pass") {
+      if (url.pathname === "/api/oscar/open" || url.pathname === "/api/oscar/pass" || url.pathname === "/api/oscar/send") {
         const p = Show.safeParse(body);
         if (!p.success) return bad(p.error);
         if (url.pathname === "/api/oscar/pass") {
@@ -193,6 +194,8 @@ export function startReportServer(port: number = REPORT.port): Promise<string> {
         if (!at) return json(res, { error: "that posting is not on OSCARplus" }, 400);
         // It drives the tool's window, so it waits its turn like any run.
         if (currentRun()) throw new Busy("a run is using the tool's Chrome window right now. Try again when it is done.");
+        // The person's tap on "Send it" is the approval for this one application.
+        if (url.pathname === "/api/oscar/send") return json(res, await sendPosting(p.data.id));
         return json(res, { ok: await showPosting(at) });
       }
       if (url.pathname === "/api/policy") {

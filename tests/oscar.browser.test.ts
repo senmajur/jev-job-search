@@ -4,15 +4,19 @@
  * term are never touched. Skipped where Chrome is not installed.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer as netServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Page, sleep, type Target } from "../src/browser/cdp.js";
-import { BROWSER, childEnv, OSCAR } from "../src/config.js";
+import { BROWSER, childEnv, OSCAR, PATHS } from "../src/config.js";
+import { jobId, type Job } from "../src/jobs/normalize.js";
+import { entryFor, loadQueue, mutateQueue } from "../src/jobs/queue.js";
+import { loadProfile } from "../src/profile/schema.js";
+import { sendWith } from "../src/oscar/send.js";
 import { NeedsPerson, Oscar } from "../src/oscar/board.js";
-import { jobsFrom, type ListPage } from "../src/oscar/postings.js";
+import { jobsFrom, postingUrl, type ListPage } from "../src/oscar/postings.js";
 import { dropProfile } from "./dropProfile.js";
 import { fakeOscar } from "./helpers/fakeOscar.js";
 
@@ -71,9 +75,28 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("OSCARplus in a real browser", 
     expect(first[1]?.[1]).toMatch(/^Build software\.\nTest it\./);
     expect(await oscar.read("999999")).toBeNull();
     expect(await oscar.show(ssc(), "100002")).toBe(true);
-    expect(site.asked.map((a) => a.body).join("\n")).not.toMatch(/apply|shortlist|accept/i);
+    expect(site.asked.map((a) => a.body).join("\n")).not.toMatch(/name="(action|applyOption)"\r\n\r\n(apply|send|form|save)|shortlist|accept/i);
     oscar.close();
   }, 60_000);
+
+  it("sends one application with the documents it uploaded, and never twice", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "jev-send-"));
+    const files = { queue: path.join(dir, "queue.json"), rows: path.join(dir, "all.csv") };
+    const pdf = (n: string) => (writeFileSync(path.join(dir, n), `%PDF- ${n}`), path.join(dir, n));
+    const applicant = { ...loadProfile(PATHS.profileExample), transcript: { path: pdf("t.pdf") } };
+    const written = { resume: pdf("r.pdf"), cover: pdf("c.pdf") };
+    const job = (number: string): Job => ({ id: jobId(`${site.origin}${number}`), source: "oscarplus:ssc", company: "Example Power", title: "Software Co-op", url: postingUrl("ssc", number), ats: "oscar", locations: ["Toronto"], postedAt: null, terms: [], sponsorship: "unknown", degrees: [], category: null, deadline: "2027-01-20", applying: { how: "Apply on OSCARplus", documents: ["Cover Letter", "Resume", "Unofficial Transcript"], website: "", extra: "" } });
+    mutateQueue((q) => void (q.entries = [{ ...entryFor(job("100001"), null, null), status: "needs_review" }]), files.queue);
+    const real = await open();
+    // The stand-in has no co-op address, so the board it is sent to is the stand-in's own.
+    const at = { applyPage: (_: unknown, n: string) => real.applyPage(ssc(), n), upload: real.upload.bind(real), fillPackage: real.fillPackage.bind(real), submit: real.submit.bind(real), marked: (_: unknown, n: string) => real.marked(ssc(), n) };
+    const id = loadQueue(files.queue).entries[0]!.job.id;
+    expect(await sendWith(at, id, applicant, written, files, new Date(2026, 11, 30))).toMatchObject({ ok: true, say: expect.stringMatching(/shows it as applied/) });
+    expect(site.state.applied.get("100001")?.split("|").map((n) => n.split(" ")[2])).toEqual(["cover", "resume", "transcript"]);
+    expect(loadQueue(files.queue).entries[0]?.status).toBe("applied");
+    await expect(sendWith(at, id, applicant, written, files, new Date(2026, 11, 30))).rejects.toThrow(/not waiting/);
+    real.close();
+  }, 120_000);
 
   it("says in the school's words why a board is closed, and accepts nothing", async () => {
     const oscar = await open();

@@ -100,11 +100,12 @@ ${embedded}
       const doc = (kind, label) => '<a class="btn quiet" href="/api/document?id=' + esc(o.id) + "&kind=" + kind + '" target="_blank" rel="noopener">' + label + "</a>";
       out.push('<div class="item" data-oscar="' + esc(o.id) + '"><h4>' + esc(o.company) + ": " + esc(o.title) + '</h4><p class="note">' + esc(o.board) + ", posting " + esc(o.number) + (o.score == null ? "" : ", fit " + Number(o.score).toFixed(2)) + "</p>" +
         (o.deadline ? "<p>Apply by <b>" + esc(o.deadline) + "</b></p>" : "") +
+        (o.average ? '<p class="warn">It states a minimum average. Check that you meet it before sending.</p>' : "") +
         (o.needs.length ? "<p>Send with it: " + esc(o.needs.join(", ")) + "</p>" : "") +
         (o.website ? '<p>The posting also names the employer\u2019s own site: <a href="' + esc(o.website) + '" target="_blank" rel="noopener">' + esc(o.website.replace(/^https?:[/][/]/, "").slice(0, 70)) + "</a></p>" : "") +
         (o.extra ? "<details><summary>What the posting says about applying</summary><p>" + esc(o.extra) + "</p></details>" : "") +
         (o.resume ? doc("resume", "Resume for this job") : '<p class="note">Its documents are written at the next check.</p>') + (o.cover ? doc("cover", "Cover letter") : "") +
-        '<div><button class="btn" data-oscar-open="' + esc(o.id) + '">Open it on OSCARplus</button><button class="btn quiet" data-oscar-sent="' + esc(o.id) + '">I sent it</button><button class="btn quiet" data-oscar-pass="' + esc(o.id) + '">Not for me</button> <span class="saved" id="saved-' + esc(o.id) + '" role="status"></span></div></div>');
+        '<div>' + (o.sendable ? '<button class="btn" data-oscar-send="' + esc(o.id) + '">Send it</button>' : "") + '<button class="btn' + (o.sendable ? " quiet" : "") + '" data-oscar-open="' + esc(o.id) + '">Open it on OSCARplus</button><button class="btn quiet" data-oscar-sent="' + esc(o.id) + '">I sent it</button><button class="btn quiet" data-oscar-pass="' + esc(o.id) + '">Not for me</button> <span class="saved" id="saved-' + esc(o.id) + '" role="status"></span></div></div>');
     }
     if (needs.questions.length) out.push("<h2>Questions only you can answer</h2>");
     for (const j of needs.questions) {
@@ -152,7 +153,7 @@ ${embedded}
       '<div><label>Boards: greenhouse, lever, ashby, workday (empty: all)</label><input type="text" id="pBoards" value="' + esc(list(p.boards)) + '"></div>' +
       '<div><label>Employers never to apply to</label><input type="text" id="pExclude" value="' + esc(list(p.excludeEmployers)) + '"></div>' +
       '<div><label>Documents</label><label><input type="checkbox" id="pTailor"' + (p.documents.tailor ? " checked" : "") + '> A resume written for each job</label><label><input type="checkbox" id="pCover"' + (p.documents.cover ? " checked" : "") + "> A cover letter where a form has a box for one</label></div>" +
-      '<div><label>OSCARplus (McMaster)</label><label><input type="checkbox" id="pOscar"' + (p.oscar ? " checked" : "") + '> Look for new postings at each run and prepare documents. You send them yourself</label></div>' +
+      '<div><label>OSCARplus (McMaster)</label><label><input type="checkbox" id="pOscar"' + (p.oscar ? " checked" : "") + '> Look for new postings at each run and prepare documents. You send each one with its button</label></div>' +
       '</div><button class="btn" id="pSave">Save rules</button><span class="saved" id="saved-policy"></span>' +
       '<p class="note">A run reads these rules when it starts. A change you save while one is working applies from the next run.</p>' +
       '<p class="note">Fixed limits, the same for everyone: at most ' + L.perBoard + " a day to one job board, " + L.perEmployerPerDay + " a day to one employer, " + L.gapMinutes[0] + " to " + L.gapMinutes[1] + " minutes between two applications to one board, and a run of at most " + L.maxMinutes + " minutes. A board that asks whether a person is there is left alone until tomorrow.</p></div>" +
@@ -189,6 +190,7 @@ ${embedded}
     if (!prof) return;
     $("#profile").innerHTML =
       '<div class="item"><h4>Your resume</h4><p>' + (prof.resume ? "A resume is saved. Choose a file to replace it." : "No resume yet. Choose the PDF you want sent.") + '</p><input type="file" id="resumeFile" accept="application/pdf" aria-label="Resume PDF"> <span class="saved" id="saved-resume"></span><p class="note">Replacing the PDF does not change what is written below. Resumes written for each job come from the Experience, Projects and Skills on this page, so keep both up to date.</p></div>' +
+      '<div class="item"><h4>Your unofficial transcript</h4><p>Some OSCARplus applications ask for it. Choose a PDF without a password.</p><input type="file" id="transcriptFile" accept="application/pdf" aria-label="Unofficial transcript PDF"> <span class="saved" id="saved-transcript"></span></div>' +
       prof.parts.map((p, n) => {
         const boxes = (base) => '<div class="grid2">' + p.boxes.map((b) => box(b, base)).join("") + "</div>";
         return '<div class="item"><h4>' + esc(p.title) + "</h4>" + (p.note ? '<p class="note">' + esc(p.note) + "</p>" : "") +
@@ -278,6 +280,15 @@ ${embedded}
       say.textContent = r.ok && got.ok ? "It is open in the tool\u2019s Chrome window. Press Apply there and attach the documents." : got.error || "It could not be opened. It may have closed.";
       oo.disabled = false; return;
     }
+    const od = t.closest("[data-oscar-send]");
+    if (od) {
+      const say = document.getElementById("saved-" + od.dataset.oscarSend);
+      od.disabled = true; say.textContent = "Sending. This takes a minute or two.";
+      const r = await post("/api/oscar/send", { id: od.dataset.oscarSend }), got = await r.json().catch(() => ({}));
+      say.textContent = r.ok ? got.say : got.error || "It could not be sent.";
+      if (!r.ok) od.disabled = false;
+      return;
+    }
     const os = t.closest("[data-oscar-sent]"); if (os) { await act("/api/status", { id: os.dataset.oscarSent, status: "applied", was: "needs_review" }, "saved-" + os.dataset.oscarSent); return; }
     const op = t.closest("[data-oscar-pass]"); if (op) { await act("/api/oscar/pass", { id: op.dataset.oscarPass }, "saved-" + op.dataset.oscarPass); return; }
     const set = t.closest("[data-set]"); if (set) { await act("/api/status", { id: set.dataset.set, status: set.dataset.to, was: "submission_unknown" }); return; }
@@ -300,13 +311,14 @@ ${embedded}
   document.addEventListener("change", (e) => { const s = e.target.closest("select[data-id]"); if (s) save(s.dataset.id, { status: s.value, was: s.dataset.was }); const n = e.target.closest("textarea[data-notes]"); if (n) save(n.dataset.notes, { notes: n.value }); });
   document.addEventListener("input", (e) => { if (e.target.dataset && e.target.dataset.path) takeBox(e.target); });
   document.addEventListener("change", async (e) => {
-    if (e.target.id !== "resumeFile" || !e.target.files[0]) return;
-    const res = await fetch("/api/resume", { method: "POST", headers: { "content-type": "application/pdf", "x-jev-token": TOKEN }, body: e.target.files[0] });
+    const kind = e.target.id === "resumeFile" ? "resume" : e.target.id === "transcriptFile" ? "transcript" : "";
+    if (!kind || !e.target.files[0]) return;
+    const res = await fetch("/api/" + kind, { method: "POST", headers: { "content-type": "application/pdf", "x-jev-token": TOKEN }, body: e.target.files[0] });
     const got = await res.json().catch(() => ({}));
     // Saving the PDF can change the profile file. The page takes the new mark only if nobody else changed it, and keeps what is typed.
-    if (res.ok) { if (got.was === prof.version) prof.version = got.version; prof.resume = true; }
+    if (res.ok) { if (got.was === prof.version) prof.version = got.version; if (kind === "resume") prof.resume = true; }
     const said = res.ok ? "Saved" : got.error || "Not saved";
-    $("#saved-resume").textContent = said;
+    $("#saved-" + kind).textContent = said;
   });
   window.addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
   $("#q").addEventListener("input", (e) => { q = e.target.value; render(); });

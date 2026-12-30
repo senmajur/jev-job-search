@@ -51,7 +51,7 @@ co-op board only the one for a term asked for. The school's "Spring" term
 starts in May, so it counts as summer. Lengths come from the "Position
 Type" column, then the start and end dates. Pages are asked for 3 to 7
 seconds apart, at most 25 postings are opened in one check, and the rest
-wait for the next. It is read only: the person applies. Last seen working
+wait for the next. Reading presses nothing. "Send it" on the dashboard submits one posting (`src/oscar/send.ts`); its upload and package steps were built from the live pages but not yet run there. Last seen working
 2026-12-30.
 
 ## Deliberately not read yet
