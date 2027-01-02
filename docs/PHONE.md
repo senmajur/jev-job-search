@@ -52,5 +52,8 @@ opens nothing.
 The app is in `android/`, in plain Java with one dependency, Google's code
 scanner. `.github/workflows/android.yml` builds it, runs it on an emulator
 against a made-up laptop (`tests/helpers/phoneDemo.ts`), and keeps an unsigned
-APK. Sign that with your own key (`apksigner sign --ks <your key> app.apk`)
-and keep the key: an update installs only when it is signed with the same one.
+APK. A pushed tag `phone-v<version>` also signs it and publishes it as a
+release. That needs two repository secrets: `ANDROID_KEYSTORE` (a PKCS12 key
+store, in base64) and `ANDROID_KEYSTORE_PASSWORD`. Keep the key: an update
+installs only when it is signed with the same one. Raise `versionCode` and
+`versionName` in `android/app/build.gradle` for each release.
