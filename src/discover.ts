@@ -37,6 +37,10 @@ import { fetchReadmeSources } from "./sources/githubReadme.js";
 import { fetchSimplify } from "./sources/simplify.js";
 import { fetchJobsWithPay } from "./sources/jobswithpay.js";
 import { fetchOpenBoards } from "./sources/openBoards.js";
+import { defaultStore } from "./accounts/secrets.js";
+import { gmailClient } from "./mail/gmail.js";
+import { preferDirect, readAlerts } from "./mail/alerts.js";
+import type { MailClient } from "./mail/verification.js";
 import { importSheet } from "./sources/sheetImport.js";
 import { limiter, mapLimit, withinMs } from "./util/http.js";
 
@@ -50,6 +54,8 @@ export function isEarlyCareerTitle(title: string, gradYear?: number): boolean {
 
 export type DiscoverOptions = {
   boards?: boolean;
+  /** Where job alert emails are read from: the connected Gmail unless given. Null reads none. */
+  mail?: MailClient | null;
   limit?: number;
   log?: (line: string) => void;
   now?: Date;
@@ -239,7 +245,17 @@ export async function collectJobs(opts: DiscoverOptions = {}): Promise<Job[]> {
     });
     log(`[sources] boards contributed ${fromBoards} early-career postings`);
   }
-  return dedupe(jobs);
+  // Alert emails are read last, so the boards above are never worked out from their links.
+  const mail = opts.mail !== undefined ? opts.mail : gmailClient(defaultStore());
+  if (mail) {
+    const alerts = await readAlerts(mail).catch((e) => {
+      log(`[sources] job alert emails failed: ${e instanceof Error ? e.message : String(e)}`);
+      return [] as Job[];
+    });
+    log(`[sources] job alert emails ${alerts.length}`);
+    jobs.push(...alerts);
+  }
+  return preferDirect(dedupe(jobs));
 }
 
 /** True for a posting that some search could keep, whoever it is for: worthKeeping with every graduation year and every country. */

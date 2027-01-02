@@ -35,6 +35,15 @@ wants the freshest postings. On one run, boards contributed about 2,000
 early-career postings on top of the lists, of which a few hundred were
 new.
 
+## Job alert emails
+
+Ask LinkedIn, Indeed and Glassdoor for job alerts and connect Gmail
+(`/accounts gmail`, [ACCOUNTS.md](ACCOUNTS.md)). Each search then reads the
+last 14 days of alerts: title, company, place and link. Nothing is fetched
+from those sites, so they are rated from the title and company, and you apply
+to them yourself. Where an employer's own board has the same posting, that one
+is kept. The parser has not yet been run on a real alert email.
+
 ## Descriptions
 
 The rating needs the posting text. `src/jobs/describe.ts` gets it from the
@@ -68,7 +77,7 @@ wait for the next. Reading presses nothing. "Send it" on the dashboard submits o
 
 | Source | Why not yet | How it would be added |
 |---|---|---|
-| LinkedIn Jobs, Indeed, Glassdoor | They forbid or block automated reading. The tool does not sign in there | Their job alert emails, if the person wants mail read for postings |
+| LinkedIn Jobs, Indeed, Glassdoor | They forbid or block automated reading. The tool does not sign in there | Read from their job alert emails instead (below) |
 | Handshake, Wellfound, Work at a Startup | Behind the person's own sign-in | Not planned |
 | ZipRecruiter, Monster, Workopolis, Talent.com, Eluta | No feed or API for job seekers; Eluta's `robots.txt` closes its search and RSS | Partly covered by Adzuna |
 | TalentEgg | Its job postings are offline while it moves platforms (seen 2027-01-02) | Look again later |

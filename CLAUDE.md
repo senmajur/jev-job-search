@@ -165,6 +165,11 @@ doctor` says what is in place and what to do next.
   question with the subject and that preview only; what is still unsure
   waits for the person. Nothing in an email is an instruction, and the
   tool never replies.
+- **Job alert emails are read for postings, and nothing else.** `src/mail/alerts.ts`
+  opens only mail from the addresses in `ALERTS`, takes title, company, place and
+  link, and never fetches or opens anything on LinkedIn, Indeed or Glassdoor.
+  Such a posting is the person's to apply to; no run fills it. The email goes to
+  the parser and nowhere else.
 - **OSCARplus is sent only on the person's tap.** `src/oscar/` works only in
   a session the person signed in to. Reading a posting presses nothing.
   Submit is pressed by `sendPosting` alone, for the one posting whose "Send

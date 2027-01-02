@@ -6,6 +6,7 @@
  * a time, and submissions go one at a time with a pause per site.
  */
 import { isOscar } from "../oscar/postings.js";
+import { isAlertOnly } from "../mail/alerts.js";
 import { ACCOUNTS, RUN } from "../config.js";
 import { accountGate, adapterFor, capabilityFor } from "../accounts/capability.js";
 import { signedInNow } from "../accounts/gate.js";
@@ -69,7 +70,7 @@ export function pickJobs(entries: QueueEntry[], ids: string[], o: { count: numbe
   if (!ids.length) {
     const picked: QueueEntry[] = [];
     const perEmployer = new Map<string, number>();
-    for (const e of sortEntries(entries.filter((x) => x.status === "queued" && !isOscar(x.job)))) {
+    for (const e of sortEntries(entries.filter((x) => x.status === "queued" && !isOscar(x.job) && !isAlertOnly(x.job)))) {
       if (picked.length >= o.count) break;
       // A job that must wait for another day stays in the queue, untouched.
       if (gate(e.job.url)) continue;
@@ -86,7 +87,7 @@ export function pickJobs(entries: QueueEntry[], ids: string[], o: { count: numbe
   for (const id of ids) {
     const e = entries.find((x) => x.job.id === id);
     if (!e) throw new Error(`No queue entry ${id}`);
-    const held = isOscar(e.job) ? "an OSCARplus posting is sent by you: see Needs you on the dashboard" : gate(e.job.url);
+    const held = isOscar(e.job) ? "an OSCARplus posting is sent by you: see Needs you on the dashboard" : isAlertOnly(e.job) ? "a posting from a job alert email is yours to apply to: open its link" : gate(e.job.url);
     if (held) refused.push({ id, why: held });
     else if (o.dry) picked.push(e);
     else if (e.status === "submission_unknown") refused.push({ id, why: `Submit was clicked on this form before and no confirmation was seen. Settle it first: npx jev reconcile ${id}` });

@@ -11,12 +11,15 @@ import { fetchLeverJob, leverEu, leverJobId, leverSlug } from "../sources/ats/le
 import { fetchWorkdayJob } from "../sources/ats/workday.js";
 import { getText } from "../util/http.js";
 import { htmlToText, truncate } from "../util/text.js";
+import { isAlertOnly } from "../mail/alerts.js";
 import type { Job } from "./normalize.js";
 
 export async function describe(job: Job): Promise<Job> {
   if (job.description && job.description.length > 200) {
     return { ...job, description: truncate(job.description, JEV.maxDescriptionChars) };
   }
+  // A site the tool never opens: it is rated from what the alert email said.
+  if (isAlertOnly(job)) return { ...job, description: job.description ?? "", descriptionSource: "none" };
   let text: string | null = null;
   let source: Job["descriptionSource"] = "none";
   try {

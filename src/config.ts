@@ -658,6 +658,17 @@ export const ACCOUNTS = {
   mustHave: { minLength: 8, digit: true, lower: true, upper: true, special: true },
 } as const;
 
+/** Job alert emails (`src/mail/alerts.ts`): the only addresses whose mail is opened for postings. */
+export const ALERTS = {
+  senders: ["jobalerts-noreply@linkedin.com", "jobs-noreply@linkedin.com", "alert@indeed.com", "donotreply@match.indeed.com", "noreply@glassdoor.com"],
+  days: 14,
+  maxEmails: 100,
+  /** How much of an email after a posting's link is looked at for its company and place. */
+  tailChars: 2_000,
+  /** A title, company or place longer than this is a sentence, not one of them. */
+  longest: 150,
+} as const;
+
 /** Reading the person's Gmail, with their consent, for the email a board sends to prove an inbox is theirs (`src/mail/`). */
 export const GMAIL = {
   scope: "https://www.googleapis.com/auth/gmail.readonly",

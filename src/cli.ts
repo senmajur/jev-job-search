@@ -789,7 +789,7 @@ program
     const store = defaultStore();
     if (action === "connect") {
       const email = await connectGmail(store, o.client ? { clientFile: o.client } : {});
-      console.log(`Connected ${email}, read-only. The tool reads two kinds of message: the verification email a job board sends when one of your accounts is made or used, and, when you run inbox, the sender, subject and preview of employers' replies to your applications.\nYou can delete the client file now. To withdraw access: npx jev gmail disconnect`);
+      console.log(`Connected ${email}, read-only. The tool reads three kinds of message: job alerts from LinkedIn, Indeed and Glassdoor, the verification email a job board sends when one of your accounts is made or used, and, when you run inbox, the sender, subject and preview of employers' replies to your applications.\nYou can delete the client file now. To withdraw access: npx jev gmail disconnect`);
     } else if (action === "status") {
       const g = loadGmail();
       if (!g) return console.log("Gmail is not connected. To connect it: npx jev gmail connect --client <file>. docs/ACCOUNTS.md has the steps.");
