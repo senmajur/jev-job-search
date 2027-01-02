@@ -4,6 +4,10 @@
  * that as a JobPosting record for search engines; the rest is taken from the page's title and headings.
  * What the page says is data about the job and nothing else.
  */
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { PATHS } from "../config.js";
+import { z } from "zod";
 import { closeTab, ensureBrowser, newTab, Page } from "../browser/cdp.js";
 import { goto } from "../browser/session.js";
 import { decidePageState, type PageState } from "../forms/pageState.js";
@@ -12,7 +16,8 @@ import { htmlToText } from "../util/text.js";
 import { boardsInPage, findGreenhousePosting } from "../sources/ats/greenhouse.js";
 import { atsFromUrl, canonicalUrl, hostIs, jobId, leftPosting, type Job } from "./normalize.js";
 
-export type RawPosting = { url: string; ld: string[]; siteName: string; ogTitle: string; title: string; h1s: string[]; text: string };
+export const RawPosting = z.object({ url: z.string(), ld: z.array(z.string()), siteName: z.string(), ogTitle: z.string(), title: z.string(), h1s: z.array(z.string()), text: z.string() });
+export type RawPosting = z.infer<typeof RawPosting>;
 
 /** Lists of jobs that lead elsewhere to apply. The posting's own link is the one that works. */
 const JOB_LISTS = ["linkedin.com", "indeed.com", "glassdoor.com", "glassdoor.ca", "ziprecruiter.com", "simplify.jobs", "joinhandshake.com"];
@@ -32,20 +37,8 @@ export function refusedLink(raw: string): string | null {
   return null;
 }
 
-export const READ_POSTING_EXPR = `(() => {
-  const meta = (n) => (document.querySelector('meta[property="' + n + '"], meta[name="' + n + '"]')?.getAttribute("content") || "").trim();
-  return {
-    url: location.href,
-    ld: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent || "").filter((t) => t.includes("JobPosting")).slice(0, 5).map((t) => t.slice(0, 200000)),
-    siteName: meta("og:site_name").slice(0, 120), ogTitle: meta("og:title").slice(0, 300), title: document.title.slice(0, 300),
-    // Only headings on screen: pages keep a "Submitted" or an old-browser notice hidden in one. A site's logo is often one too.
-    h1s: [...document.querySelectorAll("h1")].filter((h) => h.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !h.closest("header, nav, footer, [role=banner], [role=navigation]"))
-      .map((h) => (h.textContent || "").replace(/\\s+/g, " ").trim().slice(0, 300)).filter(Boolean).slice(0, 8),
-    text: (document.querySelector("main, article")?.innerText || document.body?.innerText ||
-      // A robot check drawn in a frame leaves the page itself without a word.
-      ([...document.querySelectorAll("iframe[src]")].some((f) => /captcha-delivery\\.com|challenges\\.cloudflare\\.com|hcaptcha\\.com|recaptcha/i.test(f.src)) ? "Verify you are human" : "")).slice(0, 40000),
-  };
-})()`;
+/** Runs inside the page. The browser extension reads a page with this same file. */
+export const READ_POSTING_EXPR = readFileSync(path.join(PATHS.extension, "readPosting.js"), "utf8");
 
 type Ld = Record<string, unknown>;
 const str = (v: unknown): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
@@ -137,6 +130,24 @@ export function notAPosting(s: Pick<PageState, "state" | "hasApplyButton">): str
   return null;
 }
 
+/** Throws with the reason when a page that was read is not a posting that can be applied to. */
+async function pageIsPosting(jev: JevClient, raw: RawPosting, asked: string): Promise<void> {
+  // A board that has taken a job down sends its link to the front page, which must not be read as the job.
+  if (!raw.ld.length && leftPosting(asked, raw.url)) throw new Error("the posting has closed: its link now leads to the list of jobs");
+  const why = notAPosting(await decidePageState(jev, raw.text, raw.url));
+  if (why) throw new Error(why);
+}
+
+/** A job from a page the person has open and the extension read there: nothing is opened again. Throws with the reason it cannot be used. */
+export async function jobFromOpenPage(jev: JevClient, raw: RawPosting, asked: string): Promise<Job> {
+  const no = refusedLink(asked);
+  if (no) throw new Error(no);
+  await pageIsPosting(jev, raw, asked);
+  const job = postingFromPage(raw, asked);
+  if (!job) throw new Error("that page does not name a job");
+  return job;
+}
+
 /** Opens a link in a tab of its own, reads the posting and closes the tab. Throws with the reason it cannot be used. */
 export async function readPostingPage(jev: JevClient, asked: string): Promise<Job> {
   const no = refusedLink(asked);
@@ -147,10 +158,7 @@ export async function readPostingPage(jev: JevClient, asked: string): Promise<Jo
   try {
     await goto(page, canonicalUrl(asked));
     const raw = await page.evaluate<RawPosting>(READ_POSTING_EXPR);
-    // A board that has taken a job down sends its link to the front page, which must not be read as the job.
-    if (!raw.ld.length && leftPosting(asked, raw.url)) throw new Error("the posting has closed: its link now leads to the list of jobs");
-    const why = notAPosting(await decidePageState(jev, raw.text, raw.url));
-    if (why) throw new Error(why);
+    await pageIsPosting(jev, raw, asked);
     if (/[?&]gh_jid=\d/.test(asked)) {
       const listed = await findGreenhousePosting(asked, boardsInPage(await page.evaluate<string>("document.documentElement.outerHTML")));
       if (listed) return listed;
