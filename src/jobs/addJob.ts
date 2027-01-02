@@ -13,7 +13,7 @@ import { capabilityFor } from "../accounts/capability.js";
 import type { Profile } from "../profile/schema.js";
 import { canonicalUrl, jobId, type Job } from "./normalize.js";
 import { entryFor, loadQueue, MAYBE_SENT, mutateQueue, type QueueEntry } from "./queue.js";
-import { readPostingPage } from "./postingPage.js";
+import { jobFromOpenPage, readPostingPage, type RawPosting } from "./postingPage.js";
 import { rateJob } from "./rate.js";
 
 export const looksLikeUrl = (s: string) => /^https?:\/\//i.test(s);
@@ -43,10 +43,10 @@ export async function realLink(url: string, follow: typeof followShortLink = fol
 }
 
 /** Reads, rates and queues one posting. Returns its queue entry, or throws with the reason it could not be read. */
-export async function addJob(jev: JevClient, profile: Profile, asked: string, opts: { signsInByHand?: boolean } = {}): Promise<QueueEntry> {
+export async function addJob(jev: JevClient, profile: Profile, asked: string, opts: { signsInByHand?: boolean; /** What the page the person has open says, read there by the extension. */ page?: RawPosting; /** Kept for the person with this reason, out of the reach of the runs, instead of queued. */ holdFor?: string } = {}): Promise<QueueEntry> {
   const url = await realLink(asked);
   // A board that no longer lists the job says so on the job's page, so that is read before it is given up.
-  const job = (await fetchPosting(url).catch(() => null)) ?? (await readPostingPage(jev, url).catch((err: unknown) => {
+  const job = (await fetchPosting(url).catch(() => null)) ?? (await (opts.page ? jobFromOpenPage(jev, opts.page, url) : readPostingPage(jev, url)).catch((err: unknown) => {
     throw new Error(`could not read a posting at ${url}. ${err instanceof Error ? err.message : String(err)}`);
   }));
   // A board that wants an account is taken only where the person has one, allowed one, or signs in themselves.
@@ -59,7 +59,7 @@ export async function addJob(jev: JevClient, profile: Profile, asked: string, op
   return mutateQueue((q) => {
     const previous = q.entries.find((e) => e.job.id === job.id);
     if (previous && MAYBE_SENT.includes(previous.status)) return previous;
-    const entry = { ...entryFor(job, fit, null, previous), status: "queued" as const, statusReason: null, waitingFor: null, byHand: true };
+    const entry = { ...entryFor(job, fit, null, previous), status: opts.holdFor ? ("needs_review" as const) : ("queued" as const), statusReason: opts.holdFor ?? null, waitingFor: null, byHand: true };
     q.entries = [entry, ...q.entries.filter((e) => e.job.id !== job.id)];
     return entry;
   });

@@ -283,6 +283,16 @@ run. The summary is appended to `data/runs/daily-<date>.json`.
 holds the path to Node, the project folder, the time and a search path,
 and nothing else.
 
+## The Chrome extension (`extension/`, `src/extension/`)
+
+The panel asks the local server to work on the open tab. `work.ts` adds the
+job (read from the open page), writes its resume and hands the tab to
+`carryOn`, as if it were a tab of the tool's window. `link.ts` stands in for
+the browser's socket: commands wait there until the extension fetches them,
+passes them to the tab with `chrome.debugger` and posts back the answers.
+`lendTab` in `src/browser/cdp.ts` is the only thing the browser layer knows
+of it. `routes.ts` is the whole of what the extension may ask.
+
 ## The dashboard (`src/report/`) and replies (`src/mail/status.ts`)
 
 The dashboard is the tool's main screen for a person: `server.ts` serves

@@ -142,6 +142,25 @@ export async function fillJob(jev: JevClient, profile: Profile, job: Job, opts: 
 }
 
 /**
+ * Takes a job's open tab from its posting to its form, the way `fillJob` does in a tab of its own. Only for
+ * a tab that shows the posting: a form that is already there, on whichever page, is left as it is.
+ */
+export async function reachForm(job: Job): Promise<void> {
+  const page = await pageFor(job.id);
+  try {
+    await settle(page);
+    await install(page);
+    const d = await dump(page);
+    if (isApplicationForm(d) || d.hasPassword) return;
+    // A later page of a form asks for neither a name nor a file. It has boxes and no Apply button, and leaving it would lose what it holds.
+    if (d.fields.length && !d.frames.length && !(await page.awj<Point>("clickByText", APPLY_BUTTON)).ok) return;
+    await openForm(page, job);
+  } finally {
+    page.close();
+  }
+}
+
+/**
  * A dropdown that took an option for its value is expected to show that option from then on:
  * "Canada +1" for the "+1" it was given. The read-back and the check before Submit go by it.
  */

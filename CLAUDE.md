@@ -168,7 +168,7 @@ doctor` says what is in place and what to do next.
 - **OSCARplus is sent only on the person's tap.** `src/oscar/` works only in
   a session the person signed in to. Reading a posting presses nothing.
   Submit is pressed by `sendPosting` alone, for the one posting whose "Send
-  it" the person pressed on the dashboard: no run, command or schedule calls
+  it" the person pressed on the dashboard or in the extension: no run, command or schedule calls
   it, and you never call it or press that button. It never presses Shortlist
   and never accepts a term's conditions. Keep `OSCAR.gapMs` and `maxOpened`.
 - **The dashboard changes things only for its own page.** It listens on
@@ -182,6 +182,15 @@ doctor` says what is in place and what to do next.
   answered there: that is one answer per country, in the profile. Its
   Profile screen writes the profile and the resume, by the person's own
   hand, through `saveProfile` and `saveResume`.
+- **The extension is a second window, not a second tool.** `extension/` holds
+  buttons and a relay. `src/extension/` lends the person's tab to the same
+  fill, check and send code, one piece of work at a time, under the run lock.
+  The server answers it only under `/api/ext/`, only from its own origin and
+  only with the token written to `extension/key.json` (git-ignored) at start.
+  Never offer a file to web pages (`web_accessible_resources`), never let
+  another origin in, and never widen `ALLOWED` in `worker.js` without need. A
+  form filled for the person to send is `awaiting_user_action`, so no run
+  sends it too. It types no password and passes no human check.
 - **Pace every site.** Job boards drop or refuse bursts. Concurrency and
   gaps per host are in `RUN`; do not remove them to go faster.
 - **The tool learns by keeping notes, and reads them before it acts.** Site

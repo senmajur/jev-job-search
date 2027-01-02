@@ -24,6 +24,7 @@ data/runs/
 documents/*
 !documents/README.md
 data/imports/
+extension/key.json
 
 # node
 node_modules/
