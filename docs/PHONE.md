@@ -6,11 +6,13 @@ sends. The phone shows what was sent and what waits, and carries your taps.
 
 ## What it does
 
-- **Needs you.** The same items as the dashboard's screen: an OSCARplus
+- **Desk.** The same letters as the dashboard's, one at a time, swiped left
+  and right: an OSCARplus
   posting with its resume and cover letter to read, and "Send it", "Not for
   me" or "I sent it myself"; questions a form asked; applications with no
   confirmation; emails to sort.
-- **Sent.** The last applications and the replies to them.
+- **Stamps.** The last applications, each with its company's stamp, and the
+  replies to them.
 - **Notifications.** About every 15 minutes, which is as often as Android
   lets an app look, it tells you of something new that needs you and of how
   a sent application went.

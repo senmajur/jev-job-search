@@ -87,17 +87,17 @@ async function start(tabId, action) {
     throw new Error("Chrome does not let extensions read this page.");
   }
   const { key, lend: wanted } = await ask("start", { action, url: tab.url, before: await jobOfTab(tabId), page });
-  badge(tabId, "…", "#2563eb");
+  badge(tabId, "…", "#12604d");
   void (async () => {
     if (wanted) await lend(tabId, key).catch(() => undefined);
     for (;;) {
       const { work } = await ask("state", { url: tab.url, before: null });
       if (!work || work.key !== key) return;
       if (work.jobId) await keepJob(tabId, work.jobId);
-      if (work.done) return badge(tabId, work.ok ? "✓" : "!", work.ok ? "#16a34a" : "#d97706");
+      if (work.done) return badge(tabId, work.ok ? "✓" : "!", work.ok ? "#12604d" : "#d9261c");
       await new Promise((r) => setTimeout(r, 700));
     }
-  })().catch(() => badge(tabId, "!", "#d97706"));
+  })().catch(() => badge(tabId, "!", "#d9261c"));
   return { ok: true };
 }
 
@@ -113,7 +113,7 @@ chrome.commands.onCommand.addListener((command, tab) => {
   // The panel opens first: Chrome allows it only straight from the key press.
   chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => undefined);
   start(tab.id, "apply").catch(async (err) => {
-    badge(tab.id, "!", "#d97706");
+    badge(tab.id, "!", "#d9261c");
     await chrome.storage.session.set({ said: { tabId: tab.id, text: err.message } });
   });
 });

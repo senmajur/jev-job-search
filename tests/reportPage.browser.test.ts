@@ -51,6 +51,8 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
   let port = 0;
   let profile = "";
   let profileShown: Record<string, unknown> = { exists: true, version: "v1", resume: true, parts: PARTS, profile: JSON.parse(readFileSync(PATHS.profileExample, "utf8")) };
+  let sendable = false;
+  let refuse = true;
   const posts: { path: string; token: string; body: unknown }[] = [];
 
   beforeAll(async () => {
@@ -61,13 +63,14 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
         req.on("data", (c: Buffer) => (raw += c.toString()));
         req.on("end", () => {
           posts.push({ path: req.url ?? "", token: String(req.headers["x-jev-token"] ?? ""), body: JSON.parse(raw) });
-          send(JSON.stringify({ ok: true }));
+          if (req.url === "/api/oscar/send" && refuse) return res.writeHead(409, { "content-type": "application/json" }).end(JSON.stringify({ error: "a run is busy" }));
+          send(JSON.stringify({ ok: true, say: "Sent. OSCARplus shows it as applied." }));
         });
         return;
       }
       if (req.url === "/") return send(reportPage(null, TOKEN), "text/html; charset=utf-8");
       if (req.url === "/api/data") return send(JSON.stringify({ ...buildReport([]), run: null }));
-      if (req.url === "/api/needs") return send(JSON.stringify(needs));
+      if (req.url === "/api/needs") return send(JSON.stringify({ ...needs, oscar: needs.oscar.map((o) => ({ ...o, sendable })) }));
       if (req.url === "/api/automation") return send(JSON.stringify(automation));
       if (req.url === "/api/profile") return send(JSON.stringify(profileShown));
       if (req.url === "/api/phone") return send(JSON.stringify({ ready: true, paired: true, phone: { at: 1, name: "Pixel" }, problem: "" }));
@@ -108,28 +111,33 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
     for (let i = 0; i < 40 && !(await page.evaluate<boolean>("!!document.querySelector('#nav button')").catch(() => false)); i++) await sleep(150);
     expect(errors).toEqual([]);
     const nav = await page.evaluate<string[]>("[...document.querySelectorAll('#nav button')].map((b) => b.textContent)");
-    expect(nav).toEqual(["Today", "Needs you (5)", "Applications", "Automation", "Profile", "Phone"]);
+    expect(nav).toEqual(["Desk 5", "Stamps", "Applications", "Automation", "Profile", "Phone"]);
 
     await page.evaluate("document.querySelector('[data-screen=needs]').click()");
-    const text = await page.evaluate<string>("document.querySelector('#s-needs').innerText");
+    const text = await page.evaluate<string>("document.querySelector('#s-needs').textContent");
     expect(text).toMatch(/Acme needs 2 answers/);
-    expect(text).toMatch(/Globex: type the code the board emailed you/);
+    expect(text).toMatch(/GlobexSoftware InternAlmostTo do: type the code the board emailed you/);
     expect(text).toMatch(/Initech/);
     expect(text).toMatch(/An update on your application/);
-    expect(text).toMatch(/Umbrella: Software Co-op/);
-    expect(text).toMatch(/Apply by 2027-01-20/);
+    expect(text).toMatch(/UmbrellaSoftware Co-op/);
+    expect(text).toMatch(/Jan 20|Closed/);
+    // One letter is open at a time, an OSCARplus posting first, and its name in the tray opens another.
+    const open = () => page.evaluate<string[]>("[...document.querySelectorAll('.card')].filter((c) => c.offsetParent).map((c) => c.dataset.item)");
+    expect(await open()).toEqual(["0123456789abcdef"]);
+    await page.evaluate("document.querySelector('[data-letter=q1]').click()");
+    expect(await open()).toEqual(["q1"]);
     expect(text).toMatch(/You have not accepted terms/);
-    expect(await page.evaluate<string>("document.querySelector('[data-oscar] a[href*=document]').getAttribute('href')")).toBe("/api/document?id=0123456789abcdef&kind=resume");
+    expect(await page.evaluate<string>("document.querySelector('.card a[href*=document]').getAttribute('href')")).toBe("/api/document?id=0123456789abcdef&kind=resume");
     // The work-authorization question has no answer box and no "remember": it is the profile's.
-    expect(await page.evaluate<number>("document.querySelectorAll('[data-job=q1] [data-q]').length")).toBe(1);
-    expect(await page.evaluate<number>("document.querySelectorAll('[data-job=q1] [data-keep]').length")).toBe(1);
+    expect(await page.evaluate<number>("document.querySelectorAll('[data-item=q1] [data-q]').length")).toBe(1);
+    expect(await page.evaluate<number>("document.querySelectorAll('[data-item=q1] [data-keep]').length")).toBe(1);
 
-    await page.evaluate("(() => { const s = document.querySelector('[data-job=q1] select[data-q]'); s.value = 'Platform'; document.querySelector('[data-job=q1] [data-keep]').checked = true; document.querySelector('[data-answer=q1]').click(); })()");
+    await page.evaluate("(() => { const s = document.querySelector('[data-item=q1] select[data-q]'); s.value = 'Platform'; document.querySelector('[data-item=q1] [data-keep]').checked = true; document.querySelector('[data-answer=q1]').click(); })()");
     for (let i = 0; i < 30 && !posts.length; i++) await sleep(100);
     expect(posts[0]).toEqual({ path: "/api/answer", token: TOKEN, body: { id: "q1", answers: [{ question: "Which team interests you most?", answer: "Platform", remember: true }] } });
 
     await page.evaluate("document.querySelector('[data-screen=auto]').click()");
-    const auto = await page.evaluate<string>("document.querySelector('#s-auto').innerText");
+    const auto = await page.evaluate<string>("document.querySelector('#s-auto').textContent");
     expect(auto).toMatch(/Apply automatically/);
     expect(auto).toMatch(/Save your daily rules below first/);
     expect(auto).toMatch(/Your computer has to be on/);
@@ -152,6 +160,21 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
     await page.evaluate("(() => { document.querySelector('[data-screen=needs]').click(); document.querySelector('[data-set=u1][data-to=applied]').click(); })()");
     for (let i = 0; i < 30 && posts.length < 4; i++) await sleep(100);
     expect(posts[3]).toEqual({ path: "/api/status", token: TOKEN, body: { id: "u1", status: "applied", was: "submission_unknown" } });
+    // A send is refused here, so no stamp comes down and the buttons come back.
+    sendable = true;
+    await page.navigate(origin);
+    for (let i = 0; i < 40 && !(await page.evaluate<boolean>("!!document.querySelector('[data-oscar-send]')").catch(() => false)); i++) await sleep(150);
+    const stamped = () => page.evaluate<boolean>("!!document.querySelector('.card .spot .stamp:not(.slot)')");
+    await page.evaluate("document.querySelector('[data-oscar-send]').click()");
+    for (let i = 0; i < 30 && !(await page.evaluate<string>("document.querySelector('.card .say').textContent")).includes("busy"); i++) await sleep(100);
+    expect(await page.evaluate<string>("document.querySelector('.card .say').textContent")).toBe("a run is busy");
+    expect(await stamped()).toBe(false);
+    expect(await page.evaluate<boolean>("document.querySelector('[data-oscar-send]').disabled")).toBe(false);
+    refuse = false;
+    await page.evaluate("document.querySelector('[data-oscar-send]').click()");
+    for (let i = 0; i < 30 && !(await stamped()); i++) await sleep(50);
+    expect(await stamped()).toBe(true);
+    expect(posts.at(-1)).toEqual({ path: "/api/oscar/send", token: TOKEN, body: { id: "0123456789abcdef" } });
     expect(errors).toEqual([]);
     page.close();
   }, 60_000);

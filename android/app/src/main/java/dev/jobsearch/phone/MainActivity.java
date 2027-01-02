@@ -60,20 +60,23 @@ public final class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
         web.getSettings().setJavaScriptEnabled(true);
+        // For which stamps were seen, by id. Cleared when the phone is disconnected.
+        web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
         web.getSettings().setAllowContentAccess(false);
         web.getSettings().setBuiltInZoomControls(false);
         web.setWebViewClient(new Client());
         web.addJavascriptInterface(new Bridge(), "Phone");
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(dark() ? 0xff0f1115 : 0xfff6f7f9);
+        root.setBackgroundColor(getColor(R.color.mat));
         root.addView(web);
         root.setOnApplyWindowInsetsListener((v, in) -> pad(v, in));
         setContentView(root);
         if (Build.VERSION.SDK_INT >= 30) {
+            // The mat behind the bars is dark green in both themes, so their icons stay light.
             int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
             WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) c.setSystemBarsAppearance(dark() ? 0 : light, light);
+            if (c != null) c.setSystemBarsAppearance(0, light);
         }
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
@@ -103,10 +106,6 @@ public final class MainActivity extends Activity {
         return v.onApplyWindowInsets(in);
     }
 
-    private boolean dark() {
-        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-    }
-
     private void back() {
         web.evaluateJavascript("window.goBack()", r -> {
             if (!"true".equals(r)) moveTaskToBack(true);
@@ -124,7 +123,7 @@ public final class MainActivity extends Activity {
     @Override
     public void onConfigurationChanged(Configuration c) {
         super.onConfigurationChanged(c);
-        ((View) web.getParent()).setBackgroundColor(dark() ? 0xff0f1115 : 0xfff6f7f9);
+        ((View) web.getParent()).setBackgroundColor(getColor(R.color.mat));
     }
 
     @Override
@@ -293,6 +292,8 @@ public final class MainActivity extends Activity {
             Uri u = req.getUrl();
             try {
                 if (u.toString().equals(HOME)) return new WebResourceResponse("text/html", "utf-8", getAssets().open("app.html"));
+                if (u.toString().equals(HOME + "look.css")) return new WebResourceResponse("text/css", "utf-8", getAssets().open("look.css"));
+                if (u.toString().equals(HOME + "look.js")) return new WebResourceResponse("text/javascript", "utf-8", getAssets().open("look.js"));
                 if (u.toString().startsWith(HOME + "page/")) return new WebResourceResponse("image/png", null, new ByteArrayInputStream(pages.get(Integer.parseInt(u.getLastPathSegment()))));
             } catch (IOException | RuntimeException e) {
                 // answered as nothing, below

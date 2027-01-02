@@ -17,11 +17,25 @@ let lastAction = "fill";
 let asked = "";
 let listed = "";
 const watched = {};
+let drawn = "", before = "";
 
 const showSay = (text, kind = "") => {
   $("say").textContent = text;
   $("say").className = kind;
 };
+
+/** The stamp of a job that went out, or the place for it. It comes down hard only when the job went out just now, while the panel looked on. */
+function spot(job) {
+  const sent = job?.status === "applied", now = job ? `${job.id} ${sent}` : "";
+  if (now === drawn) return;
+  const justNow = sent && before === `${job.id} false`;
+  drawn = before = now;
+  const box = $("spot"), o = { fit: job?.score };
+  box.classList.remove("press");
+  // Look draws the company's name through its own escape: a name is never markup.
+  if (justNow) Look.press(box, job.company, o);
+  else box.innerHTML = job ? (sent ? Look.stamp(job.company, o) : Look.slot("Apply")) : "";
+}
 
 async function refresh() {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -34,6 +48,7 @@ async function refresh() {
     $("problem").hidden = false;
     $("problem").textContent = err instanceof NotRunning ? "The Job Search tool is not running. Open Job Search from your desktop, and this panel wakes up by itself." : err.message;
     $("actions").hidden = true;
+    $("belt").replaceChildren();
     return;
   }
   $("problem").hidden = !s.setup;
@@ -50,7 +65,7 @@ async function refresh() {
   if (mine?.jobId) await keepJob(tab.id, mine.jobId);
 
   $("title").textContent = job ? job.title : oscar ? "OSCARplus" : web ? tab.title || "This page" : "Open a job posting";
-  $("company").textContent = job ? job.company + (job.score == null ? "" : `, fit ${Math.round(job.score * 100)}%`) : "";
+  $("company").textContent = job ? job.company + (job.score == null ? "" : `, fit ${Math.round(job.score * 100)} out of 100`) : "";
   $("status").textContent = job && !mine ? STATUS[job.status] || job.reason : "";
   $("actions").hidden = !web || oscar || !!s.setup;
   const sent = job && (job.status === "applied" || job.status === "submission_unknown");
@@ -58,6 +73,9 @@ async function refresh() {
   $("apply").textContent = job?.filled ? "Send it" : "Apply for me";
   $("fill").hidden = !!job?.filled;
   $("save").hidden = !!job && job.status !== "skipped";
+
+  spot(job);
+  if (!!working !== !!$("belt").firstChild) $("belt").innerHTML = working ? Look.belt(3, true) : "";
 
   lastAction = mine?.action || "fill";
   const wanted = working ? 0 : (s.questions?.items.filter((q) => q.kind === "ask").length ?? 0);
@@ -101,7 +119,7 @@ function questions(q) {
     form.append(box);
     if (item.canRemember) form.append(el("label", { className: "keep" }, el("input", { type: "checkbox", id: `${id}keep`, checked: true }), "Use this answer on other forms too"));
   });
-  if (open) form.append(el("button", { className: "main", textContent: "Save and carry on" }));
+  if (open) form.append(el("button", { className: "key main", textContent: "Save and carry on" }));
   form.onsubmit = async (e) => {
     e.preventDefault();
     const answers = [...form.querySelectorAll("[data-question]")].filter((b) => b.value.trim()).map((b) => ({ question: b.dataset.question, answer: b.value.trim(), remember: !!$(`${b.id}keep`)?.checked }));
@@ -128,7 +146,7 @@ function oscarList(items) {
   box.append(el("h2", { textContent: "Ready for you to send" }));
   for (const o of items) {
     const note = el("p", { className: "note", role: "status" });
-    const act = (action, words, main) => el("button", { textContent: words, className: main ? "main" : "", onclick: async (e) => {
+    const act = (action, words, main) => el("button", { textContent: words, className: main ? "key main" : "key", onclick: async (e) => {
       for (const b of e.target.parentElement.children) b.disabled = true;
       note.textContent = action === "send" ? "Sending. Your documents are uploaded first, so this takes a minute." : "";
       try {
@@ -139,12 +157,13 @@ function oscarList(items) {
       }
     } });
     box.append(el("div", { className: "item" },
-      el("strong", { textContent: `${o.company}: ${o.title}` }),
+      el("strong", { textContent: o.company }),
+      el("p", { textContent: o.title }),
       el("p", { className: "note", textContent: [`Posting ${o.number}`, o.deadline && `due ${o.deadline}`].filter(Boolean).join(", ") }),
       ...(o.average ? [el("p", { className: "note", textContent: "It names a lowest average. Check that you meet it." })] : []),
       ...(o.extra ? [el("p", { className: "note", textContent: o.extra })] : []),
       ...(o.sendable ? [] : [el("p", { className: "note", textContent: o.website ? "Applied to on the employer's site. Open it, then press Apply for me there." : "This one is finished from the dashboard." })]),
-      el("div", {}, ...(o.sendable ? [act("send", "Send it", true)] : o.website ? [el("button", { className: "main", textContent: "Open the employer's site", onclick: () => chrome.tabs.create({ url: o.website }) })] : []), ...(o.resume ? [docLink(o.id, "resume", "Resume")] : []), ...(o.cover ? [docLink(o.id, "cover", "Cover letter")] : []), act("pass", "Not for me")),
+      el("div", {}, ...(o.sendable ? [act("send", "Send it", true)] : o.website ? [el("button", { className: "key main", textContent: "Open the employer's site", onclick: () => chrome.tabs.create({ url: o.website }) })] : []), ...(o.resume ? [docLink(o.id, "resume", "Resume")] : []), ...(o.cover ? [docLink(o.id, "cover", "Cover letter")] : []), act("pass", "Not for me")),
       note));
   }
 }
