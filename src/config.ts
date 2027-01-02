@@ -73,6 +73,10 @@ export const PATHS = {
   runLock: path.join(ROOT, "data", "runs", "run.lock"),
   jevUsage: path.join(ROOT, "data", "runs", "jev-usage.jsonl"),
   writerUsage: path.join(ROOT, "data", "runs", "writer-usage.jsonl"),
+  /** Where the phone app's mailbox is. The pairing secret is in the system's secret store, not here. */
+  phone: path.join(ROOT, "data", "phone.json"),
+  /** Taps from the phone already taken up, so none is carried out twice. */
+  phoneTaps: path.join(ROOT, "data", "runs", "phone-taps.json"),
   imports: path.join(ROOT, "data", "imports"),
   /** Tailored resumes and cover letters, one folder per job: documents/tailored/<Company>_<Role>_<job id>/. */
   documents: path.join(ROOT, "documents", "tailored"),
@@ -726,6 +730,26 @@ export const OSCAR = {
   docTypes: { cover: "17", resume: "18", transcript: "91" },
   /** How long one upload may take. */
   uploadMs: 90_000,
+} as const;
+
+/** The phone app's end on this computer: see docs/PHONE.md. */
+export const PHONE = {
+  /** Names the pairing code and the derived keys. The app holds the same word. */
+  scheme: "jobsearch1",
+  /** The secret store's item that holds the pairing secret. */
+  item: "phone-pairing",
+  callMs: 20_000,
+  tapEveryMs: 10_000,
+  retryMs: 60_000,
+  lookMs: 60_000,
+  /** The picture is left again this often even when nothing changed: it tells the phone the laptop is on. */
+  beatMs: 5 * 60_000,
+  /** A tap waits for a sleeping laptop this long, and is refused after. */
+  tapMs: 24 * 60 * 60_000,
+  /** How far ahead of this clock the phone's may run. */
+  clockMs: 10 * 60_000,
+  maxOscar: 30,
+  maxSent: 60,
 } as const;
 
 export const REPORT = {

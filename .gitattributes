@@ -4,3 +4,5 @@
 *.pdf binary
 *.ico binary
 tests/fixtures/* linguist-generated
+*.jar binary
+*.bat text eol=crlf

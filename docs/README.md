@@ -11,6 +11,7 @@
 | `COST.md` | What JEV and the writer cost, measured, and how the tool keeps the bill down |
 | `ACCOUNTS.md` | Boards that want an account (Workday): what you allow, the password in your system's secret store, connecting Gmail for verification emails, the limits, what stays yours, what has and has not been tested |
 | `DAILY.md` | The daily run: the standing policy, the limits it keeps, rehearsing, scheduling it with your system's scheduler or Claude Desktop, turning it off |
+| `PHONE.md` | The Android app: what it shows, how it reaches the laptop, what it cannot do, setting it up and building it |
 | `SOURCES.md` | Every job board read, how, how fresh, and what is deliberately not read yet |
 | `SAFETY.md` | What is never automated, how personal data is handled, and what to check before open-sourcing a fork |
 

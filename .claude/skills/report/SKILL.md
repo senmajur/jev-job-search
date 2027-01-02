@@ -20,7 +20,7 @@ window, no terminal. `npx jev app --install` makes those shortcuts, and so does
 the first double-click of `Open Job Search.cmd`. Its server
 starts quietly at each Windows sign-in (a "Job Search" entry in the Startup
 folder) and stays up after the window closes. It sends nothing by itself. The page has
-five screens:
+six screens:
 
 - **Today.** One line (sent today, waiting, ready to apply to), the
   totals, and three small charts.
@@ -51,6 +51,9 @@ five screens:
   "Stop it after this application" while a run is working, their daily
   rules as a form, and today's result in one line. Turning the switch on installs the schedule;
   that is their click, not yours.
+- **Phone.** The code to scan with the Android app (`docs/PHONE.md`), when it
+  was last there, and "Shut it out" for a lost phone. Never show or repeat
+  the code in the conversation.
 
 `npx jev report --static applications/report.html` writes a snapshot page
 with Today and Applications only, for keeping or sending. Nothing can be

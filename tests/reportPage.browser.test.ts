@@ -70,6 +70,7 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
       if (req.url === "/api/needs") return send(JSON.stringify(needs));
       if (req.url === "/api/automation") return send(JSON.stringify(automation));
       if (req.url === "/api/profile") return send(JSON.stringify(profileShown));
+      if (req.url === "/api/phone") return send(JSON.stringify({ ready: true, paired: true, phone: { at: 1, name: "Pixel" }, problem: "" }));
       res.writeHead(404).end();
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -107,7 +108,7 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
     for (let i = 0; i < 40 && !(await page.evaluate<boolean>("!!document.querySelector('#nav button')").catch(() => false)); i++) await sleep(150);
     expect(errors).toEqual([]);
     const nav = await page.evaluate<string[]>("[...document.querySelectorAll('#nav button')].map((b) => b.textContent)");
-    expect(nav).toEqual(["Today", "Needs you (5)", "Applications", "Automation", "Profile"]);
+    expect(nav).toEqual(["Today", "Needs you (5)", "Applications", "Automation", "Profile", "Phone"]);
 
     await page.evaluate("document.querySelector('[data-screen=needs]').click()");
     const text = await page.evaluate<string>("document.querySelector('#s-needs').innerText");
