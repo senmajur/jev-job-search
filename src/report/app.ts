@@ -5,7 +5,6 @@
  */
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import type { Server } from "node:http";
 import path from "node:path";
 import { BROWSER, childEnv, PATHS, REPORT } from "../config.js";
 import { powershellArgs, powershellPath } from "../util/platform.js";
