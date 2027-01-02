@@ -9,6 +9,7 @@ import path from "node:path";
 import { BROWSER, childEnv, PATHS, REPORT } from "../config.js";
 import { powershellArgs, powershellPath } from "../util/platform.js";
 import { writeAtomic } from "../util/store.js";
+import { keepSearching } from "./keepSearching.js";
 import { startReportServer } from "./server.js";
 
 export const windowArgs = (url: string): string[] => [`--app=${url}`, `--user-data-dir=${REPORT.appProfileDir}`, "--no-first-run", "--no-default-browser-check", "--disable-background-mode", "--window-size=1100,850"];
@@ -21,6 +22,8 @@ export async function serve(port: number = REPORT.port): Promise<string> {
   const url = `http://127.0.0.1:${port}`;
   try {
     await startReportServer(port);
+    // Only the process that serves searches, so a second window never starts a second search.
+    keepSearching();
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "EADDRINUSE" || !(await isOurs(url))) throw err;
   }

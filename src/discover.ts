@@ -36,6 +36,7 @@ import { boardsFromJobs, COUNTRY_SEED_BOARDS, GLOBAL_SEED_BOARDS, SEED_BOARDS, w
 import { fetchReadmeSources } from "./sources/githubReadme.js";
 import { fetchSimplify } from "./sources/simplify.js";
 import { fetchJobsWithPay } from "./sources/jobswithpay.js";
+import { fetchOpenBoards } from "./sources/openBoards.js";
 import { importSheet } from "./sources/sheetImport.js";
 import { limiter, mapLimit, withinMs } from "./util/http.js";
 
@@ -190,7 +191,7 @@ export async function collectJobs(opts: DiscoverOptions = {}): Promise<Job[]> {
   const jobs: Job[] = [];
   const homes = opts.homes ?? [];
 
-  const [simplify, readmes, jobsWithPay] = await Promise.all([
+  const [simplify, readmes, jobsWithPay, open] = await Promise.all([
     fetchSimplify().catch((e) => {
       log(`[sources] simplify failed: ${String(e)}`);
       return [] as Job[];
@@ -200,9 +201,12 @@ export async function collectJobs(opts: DiscoverOptions = {}): Promise<Job[]> {
       log(`[sources] jobswithpay failed: ${String(e)}`);
       return [] as Job[];
     }),
+    fetchOpenBoards(log),
   ]);
   log(`[sources] simplify ${simplify.length}, github lists ${readmes.length}, jobswithpay ${jobsWithPay.length}`);
   jobs.push(...simplify, ...readmes, ...jobsWithPay);
+  // These boards list every level, so only what reads as early-career is kept, as on a company's own board.
+  jobs.push(...open.filter((j) => j.terms.length > 0 || worthKeeping(j, opts.gradYear, homes)));
   // Before boards are worked out from the links: a short link hides which board a job is on.
   if (opts.boards !== false) await resolveShortLinks(jobs, { log });
 

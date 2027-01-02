@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
+	<title><![CDATA[software intern - Job Bank]]></title>
+	<entry>
+		<title type="html"><![CDATA[cloud architect]]></title>
+		<link rel="alternate" type="text/html" href="https://www.jobbank.gc.ca/jobsearch/jobposting/51018657"/>
+		<updated>2027-01-01T00:00:00Z</updated>
+		<summary type="html"><![CDATA[<strong>Job number:</strong> 651920197053516290<br /><strong>Location:</strong> Toronto (ON)  <br /><strong>Employer:</strong> Maarut<br /><strong>Salary:</strong> $101.00 daily]]></summary>
+	</entry>
+	<entry>
+		<title type="html"><![CDATA[systems architect]]></title>
+		<link rel="alternate" type="text/html" href="https://www.jobbank.gc.ca/jobsearch/jobposting/51017298"/>
+		<updated>2026-12-31T06:00:00Z</updated>
+		<summary type="html"><![CDATA[<strong>Job number:</strong> 17529636<br /><strong>Location:</strong> Brossard (QC)  <br /><strong>Employer:</strong> FOP Experts Conseils inc.<br /><strong>Salary:</strong> $85,000.00 to $95,000.00 annually]]></summary>
+	</entry>
+</feed>
