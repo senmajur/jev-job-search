@@ -88,15 +88,30 @@ try {
   await says("Umbrella");
   await sleep(500);
   shot("5-sent");
+  // The widget: the app asks the home screen to add it, the person agrees, and it shows what waits.
+  await run(`document.querySelector("[data-screen=more]").click(); document.querySelector("#widget").click()`);
+  const seen = () => adb("exec-out", "uiautomator", "dump", "/dev/tty").toString();
+  const tapOn = async (what: string, words: RegExp) => {
+    const at = await until(what, () => [...seen().matchAll(/<node[^>]*?(?: text="([^"]*)")[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].find((m) => words.test(m[1]!)), 40_000);
+    adb("shell", "input", "tap", String((Number(at[2]) + Number(at[4])) / 2 | 0), String((Number(at[3]) + Number(at[5])) / 2 | 0));
+  };
+  await tapOn("the home screen's own question", /^add( to home screen| automatically)?$/i);
+  await sleep(2000);
+  adb("shell", "input", "keyevent", "KEYCODE_HOME");
+  await until("the widget on the home screen", () => /\d things need you/.test(seen()) && seen().includes("Initech: due"), 40_000);
+  shot("6-widget");
+  await tapOn("the widget's last line", /\d+ sent, /);
+  await until("the widget opened the sent list", () => run<boolean>(`document.querySelector("nav .on").innerText === "Sent"`), 20_000);
   await run(`document.querySelector("[data-screen=needs]").click(); document.querySelector("[data-do=pass]").click()`);
   await until("the tap left", () => run<boolean>(`document.querySelector("#main").innerText.includes("Undo")`));
   adb("shell", "input", "keyevent", "KEYCODE_HOME");
   await sleep(15_000);
   adb("shell", "cmd", "jobscheduler", "run", "-f", APP, "1");
   await until("a notification", () => adb("shell", "dumpsys", "notification", "--noredact").toString().includes("Cyberdyne is ready to send"), 30_000);
+  await until("the widget has it too", () => seen().includes("Cyberdyne: due"), 20_000);
   adb("shell", "cmd", "statusbar", "expand-notifications");
   await sleep(1500);
-  shot("6-notification");
+  shot("7-notification");
   console.log("The app works on the emulator.");
   ws.close();
 } finally {

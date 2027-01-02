@@ -32,6 +32,7 @@ public final class CheckJob extends JobService {
                 Sync sync = new Sync(this);
                 if (sync.paired()) {
                     sync.refresh();
+                    Widget.redraw(this);
                     Notices.check(this, sync, MainActivity.visible);
                 }
             } catch (Exception e) {

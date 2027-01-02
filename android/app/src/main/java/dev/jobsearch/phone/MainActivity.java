@@ -82,6 +82,18 @@ public final class MainActivity extends Activity {
         web.loadUrl(HOME);
     }
 
+    /** The widget names the screen it wants. Anything else, from wherever it came, opens the first one. */
+    private static String screenOf(Intent i) {
+        return i != null && "sent".equals(i.getStringExtra("screen")) ? "sent" : "needs";
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (i.hasExtra("screen")) web.evaluateJavascript("window.go && window.go('" + screenOf(i) + "')", null);
+    }
+
     private static WindowInsets pad(View v, WindowInsets in) {
         if (Build.VERSION.SDK_INT >= 30) {
             Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
@@ -153,6 +165,7 @@ public final class MainActivity extends Activity {
             try {
                 try {
                     out = job.run();
+                    Widget.redraw(this);
                 } catch (java.net.UnknownHostException | java.net.SocketException | java.net.SocketTimeoutException e) {
                     out = new JSONObject().put("error", "No connection right now.");
                 } catch (IOException | RuntimeException e) {
@@ -199,6 +212,17 @@ public final class MainActivity extends Activity {
         public void unpair() {
             sync.unpair();
             CheckJob.cancel(MainActivity.this);
+            Widget.redraw(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String start() {
+            return screenOf(getIntent());
+        }
+
+        @JavascriptInterface
+        public boolean addWidget() {
+            return Widget.add(MainActivity.this);
         }
 
         @JavascriptInterface

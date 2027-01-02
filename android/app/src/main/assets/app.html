@@ -48,7 +48,7 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const waits = new Map();
-  let n = 0, all = JSON.parse(Phone.have()), screen = "needs", problem = "", timer = null, open = null;
+  let n = 0, all = JSON.parse(Phone.have()), screen = Phone.start(), problem = "", timer = null, open = null;
   const drafts = {};
   const ask = (fn, ...a) => new Promise((done) => { const call = String(++n); waits.set(call, done); Phone[fn](call, ...a); });
   window.answered = (call, text) => { const done = waits.get(call); waits.delete(call); if (done) done(JSON.parse(text)); };
@@ -117,7 +117,7 @@
     $("#seen").textContent = problem || (!s ? "Waiting for your laptop. Keep Job Search running there." : awake() ? (s.running ? "Your laptop is applying now" : "Your laptop is on") : "Your laptop is off or asleep. Last there " + ago(Date.now() - s.at) + ".");
     const count = s ? s.needs.oscar.length + s.needs.questions.length + s.needs.waiting.length + s.needs.unconfirmed.length + s.needs.mail.length : 0;
     $("#nav").innerHTML = [["needs", "Needs you" + (count ? " (" + count + ")" : "")], ["sent", "Sent"], ["more", "Settings"]].map(([k, l]) => '<button data-screen="' + k + '" class="' + (k === screen ? "on" : "") + '"' + (k === screen ? ' aria-current="page"' : "") + ">" + l + "</button>").join("");
-    const more = '<div class="item"><h3>This phone</h3><p class="note">It looks for news about every 15 minutes and notifies you. What it gets from your laptop is encrypted, and only these two can read it.</p><button class="b" id="unpair">Disconnect this phone</button></div><p class="note" style="margin:4px">Your profile, rules and schedule are on your laptop, in Job Search.</p>';
+    const more = '<div class="item"><h3>Home screen widget</h3><p class="note">See what needs you without opening the app.</p><button class="b" id="widget">Add the widget</button><p class="note" id="widgetSay" role="status"></p></div>' + '<div class="item"><h3>This phone</h3><p class="note">It looks for news about every 15 minutes and notifies you. What it gets from your laptop is encrypted, and only these two can read it.</p><button class="b" id="unpair">Disconnect this phone</button></div><p class="note" style="margin:4px">Your profile, rules and schedule are on your laptop, in Job Search.</p>';
     // What is half typed is put back after the redraw, with the cursor where it was.
     const fields = () => [...document.querySelectorAll("#main [data-id] :is(select, textarea, input)")].map((el) => [el.closest("[data-id]").dataset.id + JSON.stringify(el.dataset), el]);
     const on = document.activeElement;
@@ -155,6 +155,7 @@
   }
   const shut = () => { const was = !!open; open = null; $("#sheet").innerHTML = ""; return was; };
   window.goBack = () => { if (shut()) return true; if (all.paired && screen !== "needs") { screen = "needs"; draw(); return true; } return false; };
+  window.go = (to) => { shut(); screen = to; draw(); $("#main").scrollTop = 0; };
   window.shown = (on) => { clearInterval(timer); if (on) { refresh(); timer = setInterval(refresh, 30000); } };
 
   document.addEventListener("click", async (e) => {
@@ -165,6 +166,7 @@
     if (b.id === "paste") return pair("pair", $("#code").value);
     if (b.id === "again") { b.disabled = true; await refresh(); b.disabled = false; return; }
     if (b.id === "close") return void shut();
+    if (b.id === "widget") { if (!Phone.addWidget()) $("#widgetSay").textContent = "Your home screen does not let an app do this. Press and hold an empty spot on it, choose Widgets, then Job Search."; return; }
     if (b.id === "unpair") { if (b.dataset.sure) { Phone.unpair(); all = JSON.parse(Phone.have()); screen = "needs"; draw(); } else { b.dataset.sure = 1; b.textContent = "Tap again to disconnect"; } return; }
     if (b.dataset.screen) { screen = b.dataset.screen; draw(); $("#main").scrollTop = 0; return; }
     if (b.dataset.back) { b.disabled = true; const r = await ask("takeBack", b.dataset.back); if (r.error) problem = r.error; else { all = r; if (!r.back) problem = "Too late to undo: your laptop already has it."; } draw(); return; }

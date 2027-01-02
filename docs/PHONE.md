@@ -14,6 +14,9 @@ sends. The phone shows what was sent and what waits, and carries your taps.
 - **Notifications.** About every 15 minutes, which is as often as Android
   lets an app look, it tells you of something new that needs you and of how
   a sent application went.
+- **Home screen widget.** What needs you, one line each, and how many were
+  sent. Add it from the app's Settings. A tap opens the app; nothing is sent
+  from the home screen. It is as fresh as the app's last look.
 
 A tap waits for a laptop that is off or asleep, for a day, and can be undone
 until the laptop picks it up. After a day it is refused and nothing is done.
