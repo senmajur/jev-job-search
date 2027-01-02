@@ -33,6 +33,17 @@ const limit = new AsyncLocalStorage<number>();
 /** Every GET made inside `fn` gives up after `ms`, unless it names a timeout of its own. */
 export const withinMs = <T>(ms: number, fn: () => Promise<T>): Promise<T> => limit.run(ms, fn);
 
+const lastTurn = new Map<string, Promise<void>>();
+/** For a site that asks for a pause between requests (DISCOVER.crawlDelayMs): waits until that long after the one before. */
+export function turn(url: string, delays: Record<string, number> = DISCOVER.crawlDelayMs): Promise<void> {
+  const host = URL.canParse(url) ? new URL(url).hostname : "";
+  const ms = delays[host];
+  if (!ms) return Promise.resolve();
+  const mine = lastTurn.get(host) ?? Promise.resolve();
+  lastTurn.set(host, mine.then(() => new Promise<void>((r) => setTimeout(r, ms))));
+  return mine;
+}
+
 export async function getText(url: string, opts: GetOptions = {}): Promise<string> {
   const cacheMs = opts.cacheMs ?? 0;
   const cacheFile = cacheMs > 0 ? path.join(PATHS.cache, "http", createHash("sha1").update(url).digest("hex")) : null;
@@ -44,6 +55,7 @@ export async function getText(url: string, opts: GetOptions = {}): Promise<strin
       /* fall through to a live fetch */
     }
   }
+  await turn(url);
   const controller = new AbortController();
   // Aborting is not enough: a response can stall so that neither fetch nor its body ever settles, and with nothing left
   // to wait for Node ends the whole search without a word. The wait itself has to end.

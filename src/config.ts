@@ -146,6 +146,12 @@ function envCount(name: string, fallback: number, lo = 1, hi = 8): number {
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
 }
 
+/** The person's own Adzuna key from .env, or null. */
+export function adzunaKeys(env: NodeJS.ProcessEnv = process.env): { id: string; key: string } | null {
+  const id = env.ADZUNA_APP_ID?.trim(), key = env.ADZUNA_APP_KEY?.trim();
+  return id && key ? { id, key } : null;
+}
+
 export const DISCOVER = {
   /** Only postings this fresh are considered. */
   maxAgeDays: 14,
@@ -220,6 +226,33 @@ export const DISCOVER = {
     pages: 4,
     pauseMs: 8_000,
   },
+  /**
+   * Job boards read through the feed or public API each one offers for this, besides the lists and company
+   * boards. `everyMs` is how long an answer is kept, so a board is never asked more often than it allows.
+   */
+  openBoards: {
+    /** Government of Canada Job Bank: its Atom search feed. robots.txt asks for 5 seconds between requests. */
+    jobBank: {
+      feed: "https://www.jobbank.gc.ca/jobsearch/feed/jobSearchRSSfeed",
+      queries: ["software intern", "software co-op", "developer student", "computer engineering co-op", "data intern", "embedded intern"],
+      rows: 100,
+      everyMs: 60 * 60_000,
+    },
+    /** Himalayas: intern postings open to Canada, 20 to a page. */
+    himalayas: { search: "https://himalayas.app/jobs/api/search", country: "CA", pages: 3, everyMs: 6 * 60 * 60_000 },
+    /** Remotive: asks to be read only a few times a day, and to be credited. */
+    remotive: { api: "https://remotive.com/api/remote-jobs", category: "software-development", everyMs: 12 * 60 * 60_000 },
+    /** Jobicy: no more than one pass an hour. */
+    jobicy: { api: "https://jobicy.com/api/jobs", geo: "canada", industry: "engineering", count: 100, everyMs: 3 * 60 * 60_000 },
+    /** Early-career postings in Canada read from about 180 employers' own boards, kept as one file. */
+    canadaCoop: { file: "https://raw.githubusercontent.com/Tooonnnnyyy/canada-coop-internships-2027/main/data/roles.json", everyMs: 60 * 60_000 },
+    /** Adzuna gathers many job sites. Its API is free for a personal search, with ADZUNA_APP_ID and ADZUNA_APP_KEY in .env. */
+    adzuna: { api: "https://api.adzuna.com/v1/api/jobs/ca/search", queries: ["software intern", "software co-op", "developer student"], perPage: 50, everyMs: 6 * 60 * 60_000 },
+  },
+  /** Sites that ask for a pause between two requests, by hostname, in milliseconds. */
+  crawlDelayMs: { "www.jobbank.gc.ca": 5_000 } as Record<string, number>,
+  /** While the app's server is up it searches this often, so the list stays current with nothing scheduled. */
+  background: { firstAfterMs: 2 * 60_000, everyMs: 4 * 60 * 60_000 },
   /** Sources that are read from GitHub. Each entry names the raw file and its parser. */
   sources: {
     simplifyInternships:
