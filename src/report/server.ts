@@ -24,6 +24,10 @@ import { BadProfile, ProfileMoved, profileForForm, saveProfile, saveResume, save
 import { loadPolicy, Policy } from "../run/policy.js";
 import { installSchedule, nextRun, removeSchedule, scheduleStatus } from "../run/schedule.js";
 import { currentRun, withStore, writeAtomic } from "../util/store.js";
+import { Phone } from "../phone/link.js";
+import { qrSvg } from "../phone/qr.js";
+import { buildState } from "../phone/state.js";
+import { tapActions } from "../phone/taps.js";
 import { buildReport, StatusChange } from "./data.js";
 import { buildNeeds, saveAnswers, showForm, Stale } from "./needs.js";
 import { reportPage } from "./page.js";
@@ -114,6 +118,7 @@ export function hasToken(req: Pick<IncomingMessage, "headers">, token: string): 
 const Answers = z.object({ id: z.string().min(1).max(64), answers: z.array(z.object({ question: z.string().min(1).max(700), answer: z.string().min(1).max(4000), remember: z.boolean().default(false) })).min(1).max(30) });
 const SavedProfile = z.object({ version: z.string().max(64), profile: z.record(z.string(), z.unknown()) });
 const Doc = z.object({ id: z.string().regex(/^[0-9a-f]{16}$/), kind: z.enum(["resume", "cover"]) });
+const PhoneAsk = z.object({ fresh: z.boolean() });
 const Show = z.object({ id: z.string().min(1).max(64) });
 const Schedule = z.object({ on: z.boolean(), at: z.string().max(5).optional(), every: z.number().int().nullable().optional() });
 const MailAnswer = z.object({ id: z.string().min(1).max(128), jobId: z.string().max(64).optional(), kind: ReplyKind.optional() });
@@ -123,6 +128,10 @@ export function startReportServer(port: number = REPORT.port, o: { extensionDir?
   const token = randomBytes(24).toString("hex");
   const extensionToken = randomBytes(24).toString("hex");
   const json = (res: ServerResponse, body: unknown, status = 200) => send(res, status, "application/json", JSON.stringify(body));
+  const phone = new Phone(tapActions((c) => void applyStatusChange(c)), () => {
+    const a = automation();
+    return buildState({ next: a.schedule.on ? a.schedule.next : null, running: a.running });
+  });
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
@@ -142,6 +151,7 @@ export function startReportServer(port: number = REPORT.port, o: { extensionDir?
         if (url.pathname === "/api/needs") return json(res, buildNeeds(loadQueue().entries));
         if (url.pathname === "/api/automation") return json(res, automation());
         if (url.pathname === "/api/profile") return json(res, profileForForm());
+        if (url.pathname === "/api/phone") return json(res, phone.status());
         if (url.pathname === "/api/document") {
           const p = Doc.safeParse(Object.fromEntries(url.searchParams));
           const docs = p.success ? documentsFor(p.data.id) : null;
@@ -187,6 +197,13 @@ export function startReportServer(port: number = REPORT.port, o: { extensionDir?
         saveProfile(p.data.profile, p.data.version);
         console.log("profile saved");
         return json(res, { ok: true });
+      }
+      if (url.pathname === "/api/phone") {
+        // The code lets whoever scans it act as the person, so it is given only to the page's own token, on a click.
+        const p = PhoneAsk.safeParse(body);
+        if (!p.success) return bad(p.error);
+        const code = await phone.code(p.data.fresh);
+        return json(res, { code, svg: qrSvg(code) });
       }
       if (url.pathname === "/api/show") {
         const p = Show.safeParse(body);
@@ -249,6 +266,9 @@ export function startReportServer(port: number = REPORT.port, o: { extensionDir?
       // Only the server on the usual port is the one the extension talks to. A second one started for a moment must not take its place.
       if (o.extensionDir || port === REPORT.port) leaveToken(port, extensionToken, o.extensionDir);
       resolve(`http://127.0.0.1:${port}`);
+      // Only the one server that holds the port answers the phone. A phone that cannot be reached never keeps the dashboard from opening.
+      phone.start().catch((err: unknown) => console.log(`[phone] ${err instanceof Error ? err.message : String(err)}`));
     });
+    server.on("close", () => phone.stop());
   });
 }

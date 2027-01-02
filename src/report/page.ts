@@ -63,6 +63,7 @@ export function reportPage(snapshot: Report | null, token = ""): string {
   </section>
   <section class="screen" id="s-auto"><div id="auto"></div></section>
   <section class="screen" id="s-profile"><div id="profile"></div></section>
+  <section class="screen" id="s-phone"><div id="phone"></div></section>
 </main>
 ${embedded}
 <script>
@@ -82,8 +83,8 @@ ${embedded}
     { key: "all", label: "Everything", keep: () => true },
   ];
   const TOKEN = ${JSON.stringify(token)};
-  const SCREENS = live ? [["today", "Today"], ["needs", "Needs you"], ["apps", "Applications"], ["auto", "Automation"], ["profile", "Profile"]] : [["today", "Today"], ["apps", "Applications"]];
-  let data = null, needs = null, auto = null, prof = null, dirty = false, screen = "today", tab = "applied", sortKey = "applied_on", sortDir = -1, q = "";
+  const SCREENS = live ? [["today", "Today"], ["needs", "Needs you"], ["apps", "Applications"], ["auto", "Automation"], ["profile", "Profile"], ["phone", "Phone"]] : [["today", "Today"], ["apps", "Applications"]];
+  let phone = null, data = null, needs = null, auto = null, prof = null, dirty = false, screen = "today", tab = "applied", sortKey = "applied_on", sortDir = -1, q = "";
   const post = (path, body) => fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-jev-token": TOKEN }, body: JSON.stringify(body) });
   const needCount = () => needs ? (needs.oscar || []).length + needs.waiting.length + needs.questions.length + needs.unconfirmed.length + needs.mail.length : 0;
   function renderNav() {
@@ -130,6 +131,21 @@ ${embedded}
       "<div><label>What it says</label><select data-mkind>" + Object.entries(KINDS).map(([k, l]) => '<option value="' + k + '"' + (k === m.kind ? " selected" : "") + ">They " + l + "</option>").join("") + "</select></div></div>" +
       '<button class="btn" data-mail-ok="' + esc(m.id) + '">Save</button><button class="btn quiet" data-mail-no="' + esc(m.id) + '">Not about an application</button></div>');
     $("#needs").innerHTML = out.join("");
+  }
+  function renderPhone() {
+    if (!phone) return;
+    const p = phone.phone;
+    $("#phone").innerHTML = '<div class="item"><h4>Job Search on your phone</h4>' +
+      (!phone.ready ? '<p class="note">The phone\u2019s mailbox is not set up on this computer yet. See docs/PHONE.md.</p>' :
+        (p ? "<p>Connected: <b>" + esc(p.name) + "</b>, last there " + esc(new Date(p.at).toLocaleString()) + ".</p>" : "<p>Install the Job Search app on your Android phone, open it, tap <b>Scan the code</b>, and point it at the code from this button.</p>") +
+        (phone.problem ? '<p class="warn">' + esc(phone.problem) + ". It keeps trying.</p>" : "") +
+        '<button class="btn' + (p ? " quiet" : "") + '" id="phoneShow">Show the code</button>' + (phone.paired ? '<button class="btn quiet" id="phoneFresh">Lost the phone? Shut it out</button>' : "") +
+        '<div id="phoneCode"></div><p class="note">Whoever scans the code can see your applications and send the ones that wait, so show it to nobody else. What travels between the two is encrypted on each end. Shutting a phone out makes a new code.</p>') + "</div>";
+  }
+  async function phoneCode(fresh) {
+    const r = await post("/api/phone", { fresh }), got = await r.json().catch(() => ({}));
+    if (fresh) { phone = await (await fetch("/api/phone")).json(); renderPhone(); }
+    $("#phoneCode").innerHTML = r.ok ? '<div style="background:#fff;width:300px;max-width:100%;border-radius:8px;margin:12px 0">' + got.svg + '</div><details><summary>Cannot scan? Paste this text in the app instead</summary><p style="word-break:break-all;font-family:monospace;font-size:12px">' + esc(got.code) + "</p></details>" : '<p class="warn">' + esc(got.error || "The code could not be made.") + "</p>";
   }
   const list = (v) => (v || []).join(", ");
   function renderAuto() {
@@ -305,6 +321,8 @@ ${embedded}
     const mok = t.closest("[data-mail-ok]"); if (mok) { const box = mok.closest("[data-mail]"); const jobId = box.querySelector("[data-mjob]").value; if (!jobId) return; await act("/api/mail", { id: mok.dataset.mailOk, jobId, kind: box.querySelector("[data-mkind]").value }); return; }
     const mno = t.closest("[data-mail-no]"); if (mno) { await act("/api/mail", { id: mno.dataset.mailNo }); return; }
     if (t.id === "pSave") { await act("/api/policy", { target: Number($("#pTarget").value), jevBudgetUsd: Number($("#pBudget").value), minScore: Number($("#pScore").value), where: words("pWhere"), levels: words("pLevels"), boards: words("pBoards"), excludeEmployers: words("pExclude"), documents: { tailor: $("#pTailor").checked, cover: $("#pCover").checked }, oscar: $("#pOscar").checked }, "saved-policy"); return; }
+    if (t.id === "phoneShow") { await phoneCode(false); return; }
+    if (t.id === "phoneFresh") { await phoneCode(true); return; }
     if (t.id === "autoPause") { await act("/api/schedule", { on: false }, "saved-auto"); return; }
     if (t.id === "autoStop") { await act("/api/stop", {}, "saved-auto"); return; }
   });
@@ -325,7 +343,7 @@ ${embedded}
   $("#q").addEventListener("input", (e) => { q = e.target.value; render(); });
   async function load() {
     data = live ? await (await fetch("/api/data")).json() : JSON.parse(embedded.textContent);
-    if (live) { needs = await (await fetch("/api/needs")).json(); auto = await (await fetch("/api/automation")).json(); }
+    if (live) { needs = await (await fetch("/api/needs")).json(); auto = await (await fetch("/api/automation")).json(); const was = phone; phone = await (await fetch("/api/phone")).json(); if (JSON.stringify(was) !== JSON.stringify(phone)) renderPhone(); }
     // What is typed and not saved stays: a change made on another screen must not wipe it.
     if (live && !dirty) { const first = !prof; prof = await (await fetch("/api/profile")).json(); renderProfile(); if (first && !prof.exists) screen = "profile"; }
     render(); renderNeeds(); renderAuto(); renderNav();

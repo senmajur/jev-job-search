@@ -19,6 +19,7 @@ data/queue.json.bak
 data/accounts.json
 data/policy.json
 data/gmail.json
+data/phone.json
 data/cache/
 data/runs/
 documents/*
@@ -38,3 +39,12 @@ npm-debug.log*
 
 # test output
 coverage/
+
+# the Android app's build output and signing key
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.keystore
+*.apk
+android/shots/

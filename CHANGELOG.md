@@ -12,6 +12,10 @@ changed for a person using the tool and what changed for a contributor.
 ## [Unreleased]
 
 ### Added
+- An Android app (`android/`, see `docs/PHONE.md`): what needs you, the
+  documents written for each OSCARplus posting, "Send it", notifications and
+  a home screen widget. The laptop opens no port; the two talk through an
+  encrypted mailbox of your own.
 - On Windows the dashboard is an app: its own window and icon, on the Desktop
   and in the Start menu, with no terminal. `jev app` opens it, and its server starts at sign-in.
 - A Chrome extension (`extension/`, see `docs/EXTENSION.md`): on any job page,

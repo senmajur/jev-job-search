@@ -23,7 +23,7 @@ doctor` says what is in place and what to do next.
 - **No PII in git.** `data/profile.json`, `data/bank.json`,
   `data/voice.local.md`, the resume, `applications/all.csv`, `applications/applied.csv`,
   `applications/manual.csv`, `data/memory.json`, `data/knowledge.json`,
-  `data/queue.json` and its `.bak` copy, `data/outreach.json`, `data/accounts.json`, `data/gmail.json` and everything
+  `data/queue.json` and its `.bak` copy, `data/outreach.json`, `data/accounts.json`, `data/gmail.json`, `data/phone.json` and everything
   under `data/cache/` and `data/runs/` are git-ignored. `knowledge/sites.json` is tracked on purpose: it holds site
   names and kinds of controls, and `sanitize` keeps everything else out. Tests use `data/profile.example.json` only. Never paste real
   values into a fixture, a doc, source, or a commit message.
@@ -191,6 +191,12 @@ doctor` says what is in place and what to do next.
   another origin in, and never widen `ALLOWED` in `worker.js` without need. A
   form filled for the person to send is `awaiting_user_action`, so no run
   sends it too. It types no password and passes no human check.
+- **The phone asks, the laptop decides.** The phone app (`src/phone/`,
+  `android/`) reaches the laptop only through the encrypted mailbox; nothing
+  here listens for it. A tap may do what `Tap` in `src/phone/taps.ts` lists
+  and nothing else, through the dashboard's own functions, at most once, and
+  not after a day. The profile, the policy and the accounts never go to the
+  phone. The pairing secret is a `Secret` in the system's store.
 - **Pace every site.** Job boards drop or refuse bursts. Concurrency and
   gaps per host are in `RUN`; do not remove them to go faster.
 - **The tool learns by keeping notes, and reads them before it acts.** Site
@@ -210,7 +216,8 @@ doctor` says what is in place and what to do next.
   `src/util/platform.ts`, the secret stores and the scheduler, each with the
   system's command injected so a test can stand in for it. CI runs the tests
   on all three. A command is started through `spawnPlan`, never a shell.
-- Two runtime dependencies (`commander`, `zod`) plus the Node standard
+- Three runtime dependencies (`commander`, `zod`, and `qrcode-generator` for
+  the phone's pairing code) plus the Node standard
   library. The browser layer uses Node's own `fetch` and `WebSocket`. Adding
   a dependency needs a reason in the PR.
 - Every external payload (JEV, ATS APIs, the queue file, form dumps, the
