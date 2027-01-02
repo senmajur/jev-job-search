@@ -12,6 +12,8 @@ changed for a person using the tool and what changed for a contributor.
 ## [Unreleased]
 
 ### Added
+- On Windows the dashboard is an app: its own window and icon, on the Desktop
+  and in the Start menu, with no terminal. `jev app` opens it, and its server starts at sign-in.
 - `/oscar` reads the McMaster OSCARplus boards in a session you signed in to,
   rates each posting and writes the documents for the ones that fit. You send
   each one with a "Send it" button: nothing there is sent without that.

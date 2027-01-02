@@ -15,7 +15,11 @@ npx jev report --open
 
 It starts a page on the user's own machine (`http://127.0.0.1:4545`) and
 opens it. Nothing leaves the machine. The command keeps running until they
-press Ctrl-C. On Windows they can double-click `Open Job Search.cmd` instead. The page has
+press Ctrl-C. On Windows they can open "Job Search" from the Desktop or Start menu: its own
+window, no terminal. `npx jev app --install` makes those shortcuts, and so does
+the first double-click of `Open Job Search.cmd`. Its server
+starts quietly at each Windows sign-in (a "Job Search" entry in the Startup
+folder) and stays up after the window closes. It sends nothing by itself. The page has
 five screens:
 
 - **Today.** One line (sent today, waiting, ready to apply to), the

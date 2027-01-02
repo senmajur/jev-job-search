@@ -2,4 +2,5 @@
 *.cmd text eol=crlf
 *.png binary
 *.pdf binary
+*.ico binary
 tests/fixtures/* linguist-generated

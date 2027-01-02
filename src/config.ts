@@ -730,6 +730,11 @@ export const OSCAR = {
 
 export const REPORT = {
   port: 4545,
+  /** The app window's own Chrome profile: closing that window is how the app is closed. */
+  appProfileDir: path.join(ROOT, "data", "runs", "app-window"),
+  appIcon: path.join(ROOT, "assets", "app.ico"),
+  /** The name on the app's shortcuts. */
+  appName: "Job Search",
   /** The largest change the page may send, resume aside. A whole profile fits many times over. */
   maxBodyBytes: 400_000,
   /** The statuses the page lets a person set, in the order they are offered. */

@@ -15,6 +15,8 @@ if not exist node_modules (
     exit /b 1
   )
 )
-echo Your dashboard opens in the browser. Keep this window open while you use it.
+node bin\jev.js app --install
+echo From now on, open "Job Search" from your Desktop or Start menu. It needs no black window.
+echo Your dashboard opens in the browser now. Keep this window open while you use it.
 node bin\jev.js report --open
 if errorlevel 1 pause

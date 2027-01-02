@@ -22,6 +22,7 @@ import { ACCOUNTS, DAILY, GMAIL, INBOX, loadEnv, DISCOVER, OSCAR, OUTREACH, PATH
 import { accountGate } from "./accounts/capability.js";
 import { clearStop, dailyRun, formatDaily, localDay, requestStop, saveDaily, stopRequested, type Outcome } from "./run/daily.js";
 import { NeedsPerson, Oscar } from "./oscar/board.js";
+import { installShortcuts, openApp, serve } from "./report/app.js";
 import { loadLastCheck, rater, readBoards, saveLastCheck, waitingOnOscar, writeDocuments, type LastCheck } from "./oscar/check.js";
 import { whereIs } from "./oscar/postings.js";
 import { showPosting } from "./oscar/show.js";
@@ -38,7 +39,7 @@ import { workdayParts } from "./sources/ats/workday.js";
 import { applyUrlFor } from "./jobs/normalize.js";
 import { goto } from "./browser/session.js";
 import { defaultStore, itemFor, storeKind } from "./accounts/secrets.js";
-import { openExternal, storeWords } from "./util/platform.js";
+import { openExternal, storeWords, notifyDesktop } from "./util/platform.js";
 import { askPassword } from "./accounts/ask.js";
 import { connect as connectGmail, disconnect as disconnectGmail, loadGmail } from "./mail/gmail.js";
 import { installRedaction } from "./util/redact.js";
@@ -458,6 +459,24 @@ program
     const address = await startReportServer(o.port);
     console.log(`Dashboard at ${address}  (Ctrl-C to stop)`);
     if (o.open) openExternal(address);
+  });
+
+program
+  .command("app")
+  .description("The dashboard in its own window, with no terminal. --install puts it on the Windows Desktop and Start menu and starts it quietly at each sign-in")
+  .option("--install", "make the shortcuts, and do not open the window")
+  .option("--background", "only start the dashboard's server, with no window")
+  .action(async (o: { install?: boolean; background?: boolean }) => {
+    if (o.install) {
+      await installShortcuts();
+      console.log(`"${REPORT.appName}" is on your Desktop and in the Start menu, and starts quietly when you sign in.`);
+      return;
+    }
+    await (o.background ? serve() : openApp()).catch((err: unknown) => {
+      // Started from its shortcut there is no window to print to, so the person is told on the desktop.
+      notifyDesktop(`${REPORT.appName} did not open`, err instanceof Error ? err.message : String(err));
+      throw err;
+    });
   });
 
 program

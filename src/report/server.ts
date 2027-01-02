@@ -6,7 +6,7 @@
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse, type Server } from "node:http";
 import { z } from "zod";
 import { documentsFor } from "../documents/tailor.js";
 import { DAILY, DOCUMENTS, PATHS, REPORT } from "../config.js";
@@ -118,7 +118,7 @@ const Schedule = z.object({ on: z.boolean(), at: z.string().max(5).optional(), e
 const MailAnswer = z.object({ id: z.string().min(1).max(128), jobId: z.string().max(64).optional(), kind: ReplyKind.optional() });
 
 /** Starts the server and returns the address it listens on. */
-export function startReportServer(port: number = REPORT.port): Promise<string> {
+export function startReportServer(port: number = REPORT.port, onListen?: (server: Server) => void): Promise<string> {
   const token = randomBytes(24).toString("hex");
   const json = (res: ServerResponse, body: unknown, status = 200) => send(res, status, "application/json", JSON.stringify(body));
   const server = createServer(async (req, res) => {
@@ -235,6 +235,9 @@ export function startReportServer(port: number = REPORT.port): Promise<string> {
   });
   return new Promise((resolve, reject) => {
     server.on("error", reject);
-    server.listen(port, "127.0.0.1", () => resolve(`http://127.0.0.1:${port}`));
+    server.listen(port, "127.0.0.1", () => {
+      onListen?.(server);
+      resolve(`http://127.0.0.1:${port}`);
+    });
   });
 }
