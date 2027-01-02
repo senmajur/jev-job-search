@@ -83,7 +83,8 @@ try {
   await run(`document.querySelector("#close").click(); document.querySelector("[data-do=send]").click()`);
   await says("On its way");
   shot("4-tapped");
-  await until("it was sent", () => run<boolean>(`!document.querySelector("#main").innerText.includes("Umbrella")`));
+  // The letter leaves the desk. The name alone may stay: the strip of new stamps shows the company just sent to.
+  await until("it was sent", () => run<boolean>(`![...document.querySelectorAll("#main [data-id]")].some((e) => e.innerText.includes("Umbrella"))`));
   await run(`document.querySelector("[data-screen=sent]").click()`);
   await says("Umbrella");
   await sleep(500);
