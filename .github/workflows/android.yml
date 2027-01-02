@@ -27,9 +27,9 @@ jobs:
           java-version: 21
           cache: gradle
       - run: npm ci
-      - name: build, unit tests and lint
+      - name: build and unit tests
         working-directory: android
-        run: ./gradlew --no-daemon testDebugUnitTest lintRelease assembleDebug assembleRelease
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease
       # Unsigned on purpose: whoever installs it signs it with a key that is not here.
       - uses: actions/upload-artifact@v4
         with:
@@ -51,3 +51,7 @@ jobs:
         with:
           name: screenshots
           path: android/shots
+      - name: lint
+        if: always()
+        working-directory: android
+        run: ./gradlew --no-daemon lintRelease || { cat app/build/lint.txt; exit 1; }

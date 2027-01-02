@@ -101,8 +101,10 @@ public final class MainActivity extends Activity {
         });
     }
 
+    /** Android 12 and earlier. Later ones call the callback registered above. */
     @Override
     @SuppressWarnings("deprecation")
+    @SuppressLint("GestureBackNavigation")
     public void onBackPressed() {
         back();
     }

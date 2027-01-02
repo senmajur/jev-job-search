@@ -16,7 +16,11 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     // The release build comes out unsigned: the key is kept by the person, never in this repository or its CI.
-    lint { abortOnError true }
+    lint {
+        abortOnError true
+        textReport true
+        textOutput layout.buildDirectory.file("lint.txt").get().asFile
+    }
 }
 
 dependencies {
