@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 
 export type Ats =
   | "greenhouse" | "lever" | "ashby" | "workday" | "icims" | "smartrecruiters" | "jobvite"
-  | "rippling" | "bamboohr" | "taleo" | "oracle" | "successfactors" | "linkedin" | "amazon" | "other";
+  | "rippling" | "bamboohr" | "taleo" | "oracle" | "successfactors" | "linkedin" | "amazon" | "oscar" | "other";
 
 export type Sponsorship = "offers" | "none" | "citizenship" | "unknown";
 
@@ -27,6 +27,12 @@ export type Job = {
   category: string | null;
   description?: string;
   descriptionSource?: "api" | "html" | "none";
+  /** The last day to apply, as YYYY-MM-DD, where the source says it. */
+  deadline?: string | null;
+  /** How many months the board lists it for, when the board says so apart from the title. */
+  months?: number;
+  /** How a posting on a school's board says to apply: where, with which documents, and anything else to do. */
+  applying?: { how: string; documents: string[]; website: string; extra: string };
 };
 
 export function jobId(url: string): string {
@@ -108,6 +114,7 @@ export function atsFromUrl(url: string): Ats {
   if (on("successfactors.com", "jobs.sap.com") || /[?&]ats=successfactors\b/.test(u)) return "successfactors";
   if (on("linkedin.com")) return "linkedin";
   if (on("amazon.jobs")) return "amazon";
+  if (on("oscarplusmcmaster.ca")) return "oscar";
   return "other";
 }
 
@@ -126,11 +133,13 @@ const MONTHS: Record<string, number> = {
   jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, sept: 8, oct: 9, nov: 10, dec: 11,
 };
 
-/** Parses "Sep 29, 2026", "Sep 29", "2026-09-29", "Sept 5" into an ISO date. Year-less dates assume the most recent past occurrence. */
+/** Parses "Sep 29, 2026", "Sep 29", "2026-09-29", "Sept 5" and an age like "14d" into an ISO date. Year-less dates assume the most recent past occurrence. */
 export function parseLooseDate(s: string, now = new Date()): string | null {
   const t = s.trim();
   const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(t);
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const ago = /^(\d{1,3})\s*d(?:ays?)?(?: ago)?$/i.exec(t);
+  if (ago) return toIsoDate(new Date(now.getTime() - Number(ago[1]) * 86_400_000));
   const m = /^([A-Za-z]{3,5})\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?$/.exec(t);
   if (!m) return null;
   const month = MONTHS[(m[1] as string).toLowerCase()];

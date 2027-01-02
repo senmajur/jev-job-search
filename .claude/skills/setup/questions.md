@@ -46,6 +46,8 @@ their status, they should check before applying.
 | Ask | Goes in |
 |---|---|
 | Internships, new-grad roles, or both, and for which terms | `summary`, and a standing answer |
+| Which terms you want, such as Summer 2027. A posting that names another term is left out (empty keeps all) | `preferences.terms` |
+| The shortest and longest term you would take, in months | `preferences.termMonths` (`min`, `max`) |
 | The earliest date you can start | `preferences.earliestStart` |
 | How long you can work: term lengths, or "permanent" | `preferences.availability` |
 | The places you want to work, best first | `preferences.preferredLocations` |

@@ -22,6 +22,8 @@ const NOT_RERATED: readonly QueueStatus[] = KEPT_ON_REDISCOVERY.filter((s) => s 
 const CARRIED_OVER: readonly QueueStatus[] = KEPT_ON_REDISCOVERY.filter((s) => s !== "skipped" && s !== "failed");
 import { rateJob, type FitResult } from "./jobs/rate.js";
 import { avoidedCompany, companyKey, levelRefusedByTitle, wantsOf } from "./jobs/wants.js";
+import { isOscar } from "./oscar/postings.js";
+import { termRefused } from "./jobs/terms.js";
 import { isEarlyByText, saysNoYears } from "./jobs/early.js";
 import { shortlist } from "./jobs/shortlist.js";
 import { COUNTRIES, countryCode, countriesNamed, countryOfPosting, normalizeCountry, postingCountries, workRightsReason } from "./jobs/countries.js";
@@ -34,6 +36,11 @@ import { boardsFromJobs, COUNTRY_SEED_BOARDS, GLOBAL_SEED_BOARDS, SEED_BOARDS, w
 import { fetchReadmeSources } from "./sources/githubReadme.js";
 import { fetchSimplify } from "./sources/simplify.js";
 import { fetchJobsWithPay } from "./sources/jobswithpay.js";
+import { fetchOpenBoards } from "./sources/openBoards.js";
+import { defaultStore } from "./accounts/secrets.js";
+import { gmailClient } from "./mail/gmail.js";
+import { preferDirect, readAlerts } from "./mail/alerts.js";
+import type { MailClient } from "./mail/verification.js";
 import { importSheet } from "./sources/sheetImport.js";
 import { limiter, mapLimit, withinMs } from "./util/http.js";
 
@@ -47,6 +54,8 @@ export function isEarlyCareerTitle(title: string, gradYear?: number): boolean {
 
 export type DiscoverOptions = {
   boards?: boolean;
+  /** Where job alert emails are read from: the connected Gmail unless given. Null reads none. */
+  mail?: MailClient | null;
   limit?: number;
   log?: (line: string) => void;
   now?: Date;
@@ -188,7 +197,7 @@ export async function collectJobs(opts: DiscoverOptions = {}): Promise<Job[]> {
   const jobs: Job[] = [];
   const homes = opts.homes ?? [];
 
-  const [simplify, readmes, jobsWithPay] = await Promise.all([
+  const [simplify, readmes, jobsWithPay, open] = await Promise.all([
     fetchSimplify().catch((e) => {
       log(`[sources] simplify failed: ${String(e)}`);
       return [] as Job[];
@@ -198,9 +207,12 @@ export async function collectJobs(opts: DiscoverOptions = {}): Promise<Job[]> {
       log(`[sources] jobswithpay failed: ${String(e)}`);
       return [] as Job[];
     }),
+    fetchOpenBoards(log),
   ]);
   log(`[sources] simplify ${simplify.length}, github lists ${readmes.length}, jobswithpay ${jobsWithPay.length}`);
   jobs.push(...simplify, ...readmes, ...jobsWithPay);
+  // These boards list every level, so only what reads as early-career is kept, as on a company's own board.
+  jobs.push(...open.filter((j) => j.terms.length > 0 || worthKeeping(j, opts.gradYear, homes)));
   // Before boards are worked out from the links: a short link hides which board a job is on.
   if (opts.boards !== false) await resolveShortLinks(jobs, { log });
 
@@ -233,7 +245,17 @@ export async function collectJobs(opts: DiscoverOptions = {}): Promise<Job[]> {
     });
     log(`[sources] boards contributed ${fromBoards} early-career postings`);
   }
-  return dedupe(jobs);
+  // Alert emails are read last, so the boards above are never worked out from their links.
+  const mail = opts.mail !== undefined ? opts.mail : gmailClient(defaultStore());
+  if (mail) {
+    const alerts = await readAlerts(mail).catch((e) => {
+      log(`[sources] job alert emails failed: ${e instanceof Error ? e.message : String(e)}`);
+      return [] as Job[];
+    });
+    log(`[sources] job alert emails ${alerts.length}`);
+    jobs.push(...alerts);
+  }
+  return preferDirect(dedupe(jobs));
 }
 
 /** True for a posting that some search could keep, whoever it is for: worthKeeping with every graduation year and every country. */
@@ -279,8 +301,9 @@ export function mergeDecided(current: QueueEntry[], decided: Decided[], since?: 
     return e;
   });
   const seen = new Set(entries.map((e) => e.job.id));
+  // No list ever shows an OSCARplus posting: dropped, it would be opened and rated again at every check.
   // A job queued by hand stays even when no list shows it: it came from a link, not from the search.
-  for (const e of current) if (!seen.has(e.job.id) && (CARRIED_OVER.includes(e.status) || (e.byHand && e.status === "queued") || (!!since && e.updatedAt > since))) entries.push(e);
+  for (const e of current) if (!seen.has(e.job.id) && (CARRIED_OVER.includes(e.status) || isOscar(e.job) || (e.byHand && e.status === "queued") || (!!since && e.updatedAt > since))) entries.push(e);
   return sortEntries(entries);
 }
 
@@ -329,7 +352,7 @@ export async function discover(profile: Profile, jev: JevClient, opts: DiscoverO
   // An account board counts when the person has an account there or allowed one, even if today's limit of new accounts is used up.
   const withAccount = (url: string) => (capabilityFor(url)?.verdict ?? "no") !== "no";
   for (const job of all) {
-    const reason = avoidedCompany(job.company, wants) ?? workRightsReason(job, profile.workAuthorization) ?? titledElsewhere(job, profile.workAuthorization) ?? preFilter(job, now, (url) => isWalled(url, learned), us, oldestFor(job, homes, opts.maxAgeDays), withAccount) ?? levelRefusedByTitle(job.title, wants);
+    const reason = avoidedCompany(job.company, wants) ?? workRightsReason(job, profile.workAuthorization) ?? titledElsewhere(job, profile.workAuthorization) ?? preFilter(job, now, (url) => isWalled(url, learned), us, oldestFor(job, homes, opts.maxAgeDays), withAccount) ?? levelRefusedByTitle(job.title, wants) ?? termRefused(job, wants);
     if (reason) decided.push({ job, fit: null, reason });
     else kept.push(job);
   }

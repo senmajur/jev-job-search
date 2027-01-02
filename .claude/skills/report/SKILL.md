@@ -15,7 +15,12 @@ npx jev report --open
 
 It starts a page on the user's own machine (`http://127.0.0.1:4545`) and
 opens it. Nothing leaves the machine. The command keeps running until they
-press Ctrl-C. The page has four screens:
+press Ctrl-C. On Windows they can open "Job Search" from the Desktop or Start menu: its own
+window, no terminal. `npx jev app --install` makes those shortcuts, and so does
+the first double-click of `Open Job Search.cmd`. Its server
+starts quietly at each Windows sign-in (a "Job Search" entry in the Startup
+folder) and stays up after the window closes. It sends nothing by itself. The page has
+five screens:
 
 - **Today.** One line (sent today, waiting, ready to apply to), the
   totals, and three small charts.
@@ -32,10 +37,15 @@ press Ctrl-C. The page has four screens:
     mail at a search for it. They do it, then `/resume`.
   - a form clicked and never confirmed: "I got a confirmation", or "It was
     not sent".
+  - an OSCARplus posting that fits: its documents, "Send it", "Open it on OSCARplus",
+    "I sent it" and "Not for me". "Send it" is their tap to send that one; never press it for them
+    (`/oscar`).
   - an email the tool could not place: they pick the application and what
     it says.
 - **Applications.** Every job, with tabs, a filter, a status select, a
   notes box, and the reply that came back.
+- **Profile.** Who they are, what they want, and their resume as a PDF,
+  typed in once. It opens first when there is no profile yet.
 - **Automation.** The daily run: an "Apply automatically" switch with a
   time, the next run, "Pause future runs" (removes the schedule),
   "Stop it after this application" while a run is working, their daily

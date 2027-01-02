@@ -158,13 +158,14 @@ The longer version, with what it handles and what it leaves to you, is in [docs/
 | **`/setup`** | From a fresh clone to one application filled and waiting for your yes. Safe to run again. |
 | **`/discover`** | Reads the lists and boards, drops what you could not or would not apply to, rates the rest, writes a ranked queue. |
 | **`/apply`** | Fills the best queued forms, checks them, and sends each one once you say so. `/apply --dry` rehearses without sending. |
-| **`/report`** | The dashboard on your own machine: today in one line, what needs you, every application with its status, and the daily run as a switch. |
+| **`/report`** | The dashboard on your own machine: today in one line, what needs you, every application with its status, your profile as a form, and the daily run as a switch. On Windows it is also an app: double-click `Open Job Search.cmd` once, then open "Job Search" from the Desktop or Start menu. Its server starts quietly when you sign in to Windows. |
 | **`/resume`** | Picks up the forms that wait for you: a code a board emailed, a robot check, a sign-in. You do that one thing in the tool's window, and the application is recorded. |
 | **`/status`** | Where you stand in a few lines: sent, waiting, left for you and why, what it has cost, and the next step. |
 | **`/profile`** | Changes your profile, your standing answers, your drafts and your voice guide with you. When an answer looked wrong, this is where you fix it, once. |
 | **`/tailor <job id> [--cover]`** | Writes a one-page resume for the job, and with `--cover` a cover letter. Every number and name in the draft is checked against your profile in code. |
 | **`/outreach <job id>`** | Finds up to 3 people worth contacting about the job from public pages (X, blogs, talks, GitHub, news, LinkedIn posts) and writes a short message to copy for each. Needs `ANTHROPIC_API_KEY` in `.env`. It never sends anything and never invents a person. |
 | **`/daily`** | A few applications a day with nobody watching, inside a standing policy you write and limits meant to look like one careful person. Nothing is scheduled until you say so. [docs/DAILY.md](docs/DAILY.md) |
+| **`/oscar`** | For McMaster students: reads the OSCARplus boards, rates each posting and writes the documents for the ones that fit. You sign in, and each one is sent only when you press "Send it". |
 | **`/accounts`** | Lets the tool apply on Workday, where every employer wants its own account. In progress, off until you turn it on. |
 | **`/inbox`** | Reads your connected Gmail, read-only, for replies to applications: the sender, the subject and Gmail's own preview, never the body. In progress. |
 | **`/expand`** | Proposes projects and facts from the public places your profile links to. Nothing is added without your yes. |
@@ -186,6 +187,7 @@ Every skill runs a command you can also type yourself, as `npx jev <command>` fr
 | `/report` | `npx jev report --open` |
 | `/accounts`, `/accounts signin acme`, `/accounts password acme` | `npx jev accounts`, `npx jev accounts signin acme`, `npx jev accounts password acme` |
 | `/daily dry`, `/daily run`, `/daily schedule 09:00`, `/daily pause`, `/daily stop` | `npx jev daily --dry`, `npx jev daily`, `npx jev schedule install --at 09:00`, `npx jev schedule remove`, `npx jev daily --stop` |
+| `/oscar signin`, `/oscar check`, `/oscar open <id>` | `npx jev oscar signin`, `npx jev oscar check`, `npx jev oscar open <id>` |
 | `/resume` | `npx jev resume`, `npx jev reconcile` |
 | `/status` | `npx jev status`, `npx jev doctor`, `npx jev cost`, `npx jev log` |
 | `/inbox` | `npx jev inbox --days 7` |
@@ -266,7 +268,7 @@ jev-job-search/
 ├── CLAUDE.md                  # The rules, for Claude Code and every other agent
 ├── AGENTS.md                  # Points Codex and other agents at the same rules and skills
 ├── .claude/skills/            # /setup, /discover, /apply, /tailor, /outreach, /report, /expand, /add-source,
-│                              # /accounts, /daily, /inbox, /resume, /status, /profile
+│                              # /oscar, /accounts, /daily, /inbox, /resume, /status, /profile
 ├── .agents/skills             # A link to the same skills, where Codex looks
 ├── applications/              # Your records (git-ignored)
 │   ├── applied.csv            #   what was sent, newest first

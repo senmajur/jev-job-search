@@ -18,9 +18,15 @@ import { waitingWords } from "./run/assist.js";
 import { scrub } from "./util/redact.js";
 import { withStore } from "./util/store.js";
 import { checkJob } from "./browser/submit.js";
-import { ACCOUNTS, DAILY, GMAIL, INBOX, loadEnv, DISCOVER, OUTREACH, PATHS, REPORT, RUN } from "./config.js";
+import { ACCOUNTS, DAILY, GMAIL, INBOX, loadEnv, DISCOVER, OSCAR, OUTREACH, PATHS, REPORT, RUN } from "./config.js";
 import { accountGate } from "./accounts/capability.js";
 import { clearStop, dailyRun, formatDaily, localDay, requestStop, saveDaily, stopRequested, type Outcome } from "./run/daily.js";
+import { NeedsPerson, Oscar } from "./oscar/board.js";
+import { installShortcuts, openApp, serve } from "./report/app.js";
+import { loadLastCheck, rater, readBoards, saveLastCheck, waitingOnOscar, writeDocuments, type LastCheck } from "./oscar/check.js";
+import { whereIs } from "./oscar/postings.js";
+import { showPosting } from "./oscar/show.js";
+import { notify } from "./run/assist.js";
 import { loadPolicy } from "./run/policy.js";
 import { formatInbox, recordReplies } from "./run/inbox.js";
 import { readInbox } from "./mail/status.js";
@@ -33,7 +39,7 @@ import { workdayParts } from "./sources/ats/workday.js";
 import { applyUrlFor } from "./jobs/normalize.js";
 import { goto } from "./browser/session.js";
 import { defaultStore, itemFor, storeKind } from "./accounts/secrets.js";
-import { openExternal, storeWords } from "./util/platform.js";
+import { openExternal, storeWords, notifyDesktop } from "./util/platform.js";
 import { askPassword } from "./accounts/ask.js";
 import { connect as connectGmail, disconnect as disconnectGmail, loadGmail } from "./mail/gmail.js";
 import { installRedaction } from "./util/redact.js";
@@ -268,6 +274,8 @@ program
         say(`[daily] ${localDay(new Date())}: looking for jobs`);
         await discover(loadProfile(), jev, { boards: true, log: say }).catch((err: unknown) => say(`[daily] the search failed, so the queue is used as it is: ${err instanceof Error ? err.message : String(err)}`));
       }
+      // Before the applications, so what fits is ready early. A problem there never keeps the rest of the run from going.
+      if (policy.oscar && !dry) await lookAtOscar(jev, say).catch((err: unknown) => say(`[oscar] ${err instanceof Error ? err.message : String(err)}`));
       return dailyRun(policy, { ...(o.target !== undefined ? { target: o.target } : {}), ...(o.maxAttempts !== undefined ? { maxAttempts: o.maxAttempts } : {}), ...(o.maxMinutes !== undefined ? { maxMinutes: o.maxMinutes } : {}), dry }, { now: () => new Date(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)), random: Math.random, queue: () => loadQueue().entries, run, gate: () => accountGate(), jevSpentToday, log: say, stop: stopRequested });
     });
     clearStop();
@@ -280,15 +288,71 @@ program
     endIfAbandoned();
   });
 
+/** One look at OSCARplus, in a run that already holds the window. What stands in the way is written down for the dashboard and never thrown. */
+async function lookAtOscar(jev: JevClient, say: (l: string) => void): Promise<LastCheck> {
+  const profile = loadProfile();
+  const { rate, done } = rater(jev, profile);
+  let check: LastCheck;
+  try {
+    const oscar = await Oscar.open();
+    try {
+      check = await readBoards(oscar, profile, { rate, now: () => new Date(), log: say });
+    } finally {
+      oscar.close();
+      done();
+    }
+  } catch (err) {
+    check = { at: new Date().toISOString(), seen: 0, fit: 0, later: 0, problems: [{ kind: err instanceof NeedsPerson ? err.kind : "failed", say: err instanceof Error ? err.message : String(err) }] };
+  }
+  const before = loadLastCheck();
+  saveLastCheck(check);
+  for (const p of check.problems) {
+    say(`[oscar] ${p.say}`);
+    // Said once, not at every check of the day.
+    if (!before?.problems.some((x) => x.say === p.say)) notify("jev-job-search needs you", p.say);
+  }
+  await writeDocuments(profile, say);
+  if (check.fit) notify("OSCARplus", `${check.fit} new posting${check.fit === 1 ? "" : "s"} ready for you to send`);
+  return check;
+}
+
+program
+  .command("oscar <action> [id]")
+  .description("McMaster's OSCARplus, in the tool's own Chrome. signin: sign in yourself. check: read new postings, rate them, and write documents for the ones that fit. list: what waits for you. open <id>: show one. Nothing is ever sent there by the tool")
+  .action(async (action: string, id?: string) => {
+    if (action === "signin") {
+      await inRun("oscar signin", async () => {
+        console.log("Sign in to OSCARplus in the Chrome window that just opened. Choose Yes if it asks to stay signed in.");
+        const oscar = await Oscar.open({ waitMs: OSCAR.signInMs });
+        oscar.close();
+        console.log("Signed in.");
+      });
+    } else if (action === "check") {
+      const check = await inRun("oscar check", () => lookAtOscar(new JevClient(), (l) => console.error(l)));
+      console.log(`${check.seen} new postings looked at, ${check.fit} fit${check.later ? `, ${check.later} left for the next check` : ""}. They wait for you on the dashboard, under Needs you.`);
+      if (check.problems.length) process.exitCode = 1;
+    } else if (action === "list") {
+      const waiting = waitingOnOscar(loadQueue().entries, localDay(new Date()));
+      for (const e of waiting) console.log(`${e.job.id}  ${e.job.deadline ?? "no deadline"}  ${e.job.company} | ${e.job.title}`);
+      if (!waiting.length) console.log("Nothing on OSCARplus waits for you.");
+      for (const p of loadLastCheck()?.problems ?? []) console.log(p.say);
+    } else if (action === "open") {
+      const at = whereIs(loadQueue().entries.find((e) => e.job.id === id)?.job ?? { url: "" });
+      if (!at) throw new Error("give the id of an OSCARplus posting: npx jev oscar list");
+      console.log((await showPosting(at)) ? "It is open in the tool's Chrome window. Press Apply there and attach the documents." : "It could not be opened. It may have closed.");
+    } else throw new Error("say signin, check, list or open");
+  });
+
 program
   .command("schedule <action>")
-  .description("Run `daily` by itself every day. install [--at HH:MM] | remove | status. Nothing is scheduled until you run install")
+  .description("Run `daily` by itself every day. install [--at HH:MM] [--every hours] | remove | status. Nothing is scheduled until you run install")
   .option("--at <time>", "the time of day, 24-hour", DAILY.at)
-  .action((action: string, o: { at: string }) => {
+  .option("--every <hours>", `look again every ${DAILY.everyHours.join(", ")} hours until the evening. All runs of a day share the day's limits`, int)
+  .action((action: string, o: { at: string; every?: number }) => {
     if (action === "install") {
       if (!loadPolicy()) return console.log(`Write your standing policy first: ${PATHS.policy} does not exist. Run /daily in Claude Code, or copy data/policy.example.json.`);
-      const s = installSchedule(o.at);
-      console.log(`Scheduled: \`jev daily\` runs every day at ${s.at} while this computer is on and you are signed in.\nWhat it prints goes to ${PATHS.dailyLog}. To stop it: npx jev schedule remove`);
+      const s = installSchedule(o.at, { every: o.every ?? null });
+      console.log(`Scheduled: \`jev daily\` runs every day at ${s.at}${o.every ? `, then every ${o.every} hours until ${DAILY.lastHour}:00,` : ""} while this computer is on and you are signed in.\nWhat it prints goes to ${PATHS.dailyLog}. To stop it: npx jev schedule remove`);
     } else if (action === "remove") {
       console.log(removeSchedule() ? "The schedule is removed. Nothing runs by itself now." : "No schedule was installed.");
     } else if (action === "status") {
@@ -395,6 +459,24 @@ program
     const address = await startReportServer(o.port);
     console.log(`Dashboard at ${address}  (Ctrl-C to stop)`);
     if (o.open) openExternal(address);
+  });
+
+program
+  .command("app")
+  .description("The dashboard in its own window, with no terminal. --install puts it on the Windows Desktop and Start menu and starts it quietly at each sign-in")
+  .option("--install", "make the shortcuts, and do not open the window")
+  .option("--background", "only start the dashboard's server, with no window")
+  .action(async (o: { install?: boolean; background?: boolean }) => {
+    if (o.install) {
+      await installShortcuts();
+      console.log(`"${REPORT.appName}" is on your Desktop and in the Start menu, and starts quietly when you sign in.`);
+      return;
+    }
+    await (o.background ? serve() : openApp()).catch((err: unknown) => {
+      // Started from its shortcut there is no window to print to, so the person is told on the desktop.
+      notifyDesktop(`${REPORT.appName} did not open`, err instanceof Error ? err.message : String(err));
+      throw err;
+    });
   });
 
 program
@@ -707,7 +789,7 @@ program
     const store = defaultStore();
     if (action === "connect") {
       const email = await connectGmail(store, o.client ? { clientFile: o.client } : {});
-      console.log(`Connected ${email}, read-only. The tool reads two kinds of message: the verification email a job board sends when one of your accounts is made or used, and, when you run inbox, the sender, subject and preview of employers' replies to your applications.\nYou can delete the client file now. To withdraw access: npx jev gmail disconnect`);
+      console.log(`Connected ${email}, read-only. The tool reads three kinds of message: job alerts from LinkedIn, Indeed and Glassdoor, the verification email a job board sends when one of your accounts is made or used, and, when you run inbox, the sender, subject and preview of employers' replies to your applications.\nYou can delete the client file now. To withdraw access: npx jev gmail disconnect`);
     } else if (action === "status") {
       const g = loadGmail();
       if (!g) return console.log("Gmail is not connected. To connect it: npx jev gmail connect --client <file>. docs/ACCOUNTS.md has the steps.");

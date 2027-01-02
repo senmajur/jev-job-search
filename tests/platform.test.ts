@@ -7,7 +7,7 @@ import { linuxDialogCommands, WINDOWS_DIALOG } from "../src/accounts/ask.js";
 import { CRED_SCRIPTS, LibsecretStore, storeKind, WindowsCredentialStore } from "../src/accounts/secrets.js";
 import { systemPromptArgs } from "../src/answers/resolve.js";
 import { childEnv, chromeCandidates, DAILY, findChrome } from "../src/config.js";
-import { installSchedule, removeSchedule, scheduleStatus, systemdUnits, taskScript } from "../src/run/schedule.js";
+import { installSchedule, nextRun, removeSchedule, runTimes, scheduleStatus, systemdUnits, taskScript, taskXml } from "../src/run/schedule.js";
 import { findOnWindowsPath, notifyCommand, openCommand, osOf, powershellArgs, powershellPath, spawnPlan, storeWords } from "../src/util/platform.js";
 import { Secret } from "../src/util/redact.js";
 
@@ -236,11 +236,41 @@ describe("the schedule on Linux and Windows", () => {
     };
     const o = { file, run, platform: "win32" as const };
     expect(installSchedule("21:15", { ...o, node: "C:\\n.exe", root: "C:\\r", searchPath: "C:\\Windows" })).toMatchObject({ at: "21:15" });
-    expect(calls[0]).toEqual(["/Create", "/F", "/SC", "DAILY", "/ST", "21:15", "/TN", DAILY.windowsTask, "/TR", `"${file}"`]);
+    const xml = file.replace(/\.cmd$/, ".xml");
+    expect(calls[0]).toEqual(["/Create", "/F", "/TN", DAILY.windowsTask, "/XML", xml]);
+    expect(readFileSync(xml, "utf16le")).toContain("T21:15:00</StartBoundary>");
     expect(scheduleStatus(o)).toMatchObject({ installed: true, loaded: true, at: "21:15" });
     expect(removeSchedule(o)).toBe(true);
     expect(calls.at(-1)?.slice(0, 2)).toEqual(["/Delete", "/F"]);
     expect(existsSync(file)).toBe(false);
+    expect(existsSync(xml)).toBe(false);
+  });
+
+  it("describes a Windows task that runs on battery, catches up on a missed time and opens no console", () => {
+    const text = taskXml({ cmd: "C:\\Users\\someone\\jev & co\\daily-task.cmd", hour: 9, minute: 0, every: 3 });
+    expect(text.match(/<StartBoundary>[^<]*T(\d\d:\d\d)/g)).toHaveLength(5);
+    expect(text).toContain("<DisallowStartIfOnBatteries>false<");
+    expect(text).toContain("<StartWhenAvailable>true<");
+    expect(text).toContain("<RunLevel>LeastPrivilege<");
+    expect(text).toContain("--headless");
+    expect(text).toContain("jev &amp; co");
+  });
+
+  it("runs every few hours from the first time until the evening, on every system, and says so when asked", () => {
+    expect(runTimes({ hour: 9, minute: 30 }, 4).map((t) => t.hour)).toEqual([9, 13, 17, 21]);
+    expect(runTimes({ hour: 9, minute: 30 })).toHaveLength(1);
+    for (const [platform, name] of [["win32", "daily-task.cmd"], ["linux", "x.timer"], ["darwin", "x.plist"]] as const) {
+      const file = path.join(mkdtempSync(path.join(os.tmpdir(), "jev-every-")), name);
+      const o = { file, run: () => ({ status: 0 }), platform };
+      installSchedule("09:00", { ...o, every: 6, node: "/n", root: "/r", searchPath: "/usr/bin" });
+      expect(scheduleStatus(o)).toMatchObject({ installed: true, at: "09:00", every: 6 });
+      installSchedule("09:00", { ...o, node: "/n", root: "/r", searchPath: "/usr/bin" });
+      expect(scheduleStatus(o)).toMatchObject({ at: "09:00", every: null });
+      expect(() => installSchedule("09:00", { ...o, every: 1 })).toThrow(/every 2, 3, 4, 6 hours/);
+    }
+    const at = (h: number) => new Date(2026, 11, 30, h, 0, 0);
+    expect(nextRun("09:00", at(10), 3)?.getHours()).toBe(12);
+    expect(nextRun("09:00", at(22), 3)).toEqual(new Date(2026, 11, 31, 9, 0, 0));
   });
 });
 
@@ -254,4 +284,18 @@ describe.skipIf(process.platform === "win32")("a stand-in command on macOS and L
     const r = spawnSync(plan.file, plan.args, { encoding: "utf8", env: childEnv() });
     expect(r.stdout).toBe('1=[two words] 2=[] 3=[say "hi" 100%]');
   });
+});
+
+describe.skipIf(process.platform !== "win32")("the real Task Scheduler on Windows", () => {
+  it("takes the task under a name of the test's own, knows it, and gives it up", () => {
+    const file = path.join(mkdtempSync(path.join(os.tmpdir(), "jev-real-task-")), "daily-task.cmd");
+    const o = { file, task: `jev-job-search test ${process.pid}` };
+    try {
+      installSchedule("03:00", { ...o, every: 6 });
+      expect(scheduleStatus(o)).toMatchObject({ installed: true, loaded: true, at: "03:00", every: 6 });
+    } finally {
+      removeSchedule(o);
+    }
+    expect(scheduleStatus(o)).toMatchObject({ installed: false, loaded: false });
+  }, 30_000);
 });

@@ -3,6 +3,8 @@
  * documents, how much JEV may cost. `daily` sends applications with nobody watching, so it does
  * nothing until this file exists, and it checks every job against it in code before the form is opened.
  */
+import { isOscar } from "../oscar/postings.js";
+import { isAlertOnly } from "../mail/alerts.js";
 import { existsSync, readFileSync } from "node:fs";
 import { z } from "zod";
 import { DAILY, DISCOVER, PATHS } from "../config.js";
@@ -24,6 +26,8 @@ export const Policy = z.object({
   excludeEmployers: z.array(z.string()).default([]),
   /** A resume written for each job, and a cover letter where a form has a box for one. */
   documents: z.object({ tailor: z.boolean().default(false), cover: z.boolean().default(false) }).prefault({}),
+  /** Read OSCARplus before each run and prepare documents for what fits. It needs a sign-in the person made, and sends nothing there. */
+  oscar: z.boolean().default(false),
   /** The most JEV may cost in one day. The run stops when it is reached. */
   jevBudgetUsd: z.number().min(0).default(DAILY.jevBudgetUsd),
 });
@@ -39,6 +43,8 @@ export function loadPolicy(file = PATHS.policy): Policy | null {
 
 /** Why the policy keeps a job out of the daily run, or null when it may go. */
 export function policyRefuses(e: QueueEntry, p: Policy): string | null {
+  if (isOscar(e.job)) return "OSCARplus postings wait for you";
+  if (isAlertOnly(e.job)) return "job alert postings wait for you";
   const company = e.job.company.toLowerCase();
   const excluded = p.excludeEmployers.find((x) => x.trim() && company.includes(x.trim().toLowerCase()));
   if (excluded) return `you excluded ${excluded}`;

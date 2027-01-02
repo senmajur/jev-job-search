@@ -1,10 +1,10 @@
 /**
  * The dashboard page in a real Chrome, against a stand-in server with made-up records. It proves
- * the page draws its four screens, sends an answer with the token it was given, and offers
+ * the page draws its screens, sends an answer with the token it was given, and offers
  * "remember" only for a question that may be kept. Skipped where Chrome is not installed.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { createServer as netServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -15,11 +15,16 @@ import { BROWSER, childEnv, DAILY } from "../src/config.js";
 import { buildReport } from "../src/report/data.js";
 import type { Needs } from "../src/report/needs.js";
 import { reportPage } from "../src/report/page.js";
+import { blankProfile, PARTS } from "../src/profile/form.js";
+import { PATHS } from "../src/config.js";
+import { ProfileSchema } from "../src/profile/schema.js";
 import { Policy } from "../src/run/policy.js";
 import { dropProfile } from "./dropProfile.js";
 
 const TOKEN = "made-up-token-for-the-test";
 const needs: Needs = {
+  oscar: [{ id: "0123456789abcdef", company: "Umbrella", title: "Software Co-op", number: "100001", board: "Engineering co-op", deadline: "2027-01-20", score: 0.8, how: "OscarPlus", needs: ["Resume", "Transcript"], website: "https://jobs.example.com/umbrella", extra: "Apply in both places.", resume: true, cover: true, coverWanted: true, sendable: false, average: false }],
+  oscarProblems: ["Engineering co-op postings are closed to you: You have not accepted terms and conditions for this term yet."],
   waiting: [{ id: "w1", company: "Globex", title: "Software Intern", todo: "type the code the board emailed you, then click Submit", reason: "the board emailed you a code", mail: "https://mail.google.com/mail/u/0/#search/greenhouse", open: true }],
   questions: [
     {
@@ -45,6 +50,7 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
   let origin = "";
   let port = 0;
   let profile = "";
+  let profileShown: Record<string, unknown> = { exists: true, version: "v1", resume: true, parts: PARTS, profile: JSON.parse(readFileSync(PATHS.profileExample, "utf8")) };
   const posts: { path: string; token: string; body: unknown }[] = [];
 
   beforeAll(async () => {
@@ -63,6 +69,7 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
       if (req.url === "/api/data") return send(JSON.stringify({ ...buildReport([]), run: null }));
       if (req.url === "/api/needs") return send(JSON.stringify(needs));
       if (req.url === "/api/automation") return send(JSON.stringify(automation));
+      if (req.url === "/api/profile") return send(JSON.stringify(profileShown));
       res.writeHead(404).end();
     });
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -100,7 +107,7 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
     for (let i = 0; i < 40 && !(await page.evaluate<boolean>("!!document.querySelector('#nav button')").catch(() => false)); i++) await sleep(150);
     expect(errors).toEqual([]);
     const nav = await page.evaluate<string[]>("[...document.querySelectorAll('#nav button')].map((b) => b.textContent)");
-    expect(nav).toEqual(["Today", "Needs you (4)", "Applications", "Automation"]);
+    expect(nav).toEqual(["Today", "Needs you (5)", "Applications", "Automation", "Profile"]);
 
     await page.evaluate("document.querySelector('[data-screen=needs]').click()");
     const text = await page.evaluate<string>("document.querySelector('#s-needs').innerText");
@@ -108,6 +115,10 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
     expect(text).toMatch(/Globex: type the code the board emailed you/);
     expect(text).toMatch(/Initech/);
     expect(text).toMatch(/An update on your application/);
+    expect(text).toMatch(/Umbrella: Software Co-op/);
+    expect(text).toMatch(/Apply by 2027-01-20/);
+    expect(text).toMatch(/You have not accepted terms/);
+    expect(await page.evaluate<string>("document.querySelector('[data-oscar] a[href*=document]').getAttribute('href')")).toBe("/api/document?id=0123456789abcdef&kind=resume");
     // The work-authorization question has no answer box and no "remember": it is the profile's.
     expect(await page.evaluate<number>("document.querySelectorAll('[data-job=q1] [data-q]').length")).toBe(1);
     expect(await page.evaluate<number>("document.querySelectorAll('[data-job=q1] [data-keep]').length")).toBe(1);
@@ -120,12 +131,12 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
     const auto = await page.evaluate<string>("document.querySelector('#s-auto').innerText");
     expect(auto).toMatch(/Apply automatically/);
     expect(auto).toMatch(/Save your daily rules below first/);
-    expect(auto).toMatch(/Your Mac has to be on/);
+    expect(auto).toMatch(/Your computer has to be on/);
     // The switch cannot be turned on before there are rules.
     expect(await page.evaluate<boolean>("document.querySelector('#autoOn').disabled")).toBe(true);
     await page.evaluate("(() => { document.querySelector('#pTarget').value = '7'; document.querySelector('#pExclude').value = 'Acme, Globex'; document.querySelector('#pSave').click(); })()");
     for (let i = 0; i < 30 && posts.length < 2; i++) await sleep(100);
-    expect(posts[1]).toMatchObject({ path: "/api/policy", token: TOKEN, body: { target: 7, excludeEmployers: ["Acme", "Globex"], where: [], documents: { tailor: false, cover: false } } });
+    expect(posts[1]).toMatchObject({ path: "/api/policy", token: TOKEN, body: { target: 7, excludeEmployers: ["Acme", "Globex"], where: [], documents: { tailor: false, cover: false }, oscar: false } });
     expect(Policy.safeParse(posts[1]?.body).success).toBe(true);
     // The answer button says what it does: nothing is sent now.
     expect(text).toMatch(/Save for next run/);
@@ -140,6 +151,49 @@ describe.skipIf(!existsSync(BROWSER.chromePath))("the dashboard page in a real b
     await page.evaluate("(() => { document.querySelector('[data-screen=needs]').click(); document.querySelector('[data-set=u1][data-to=applied]').click(); })()");
     for (let i = 0; i < 30 && posts.length < 4; i++) await sleep(100);
     expect(posts[3]).toEqual({ path: "/api/status", token: TOKEN, body: { id: "u1", status: "applied", was: "submission_unknown" } });
+    expect(errors).toEqual([]);
+    page.close();
+  }, 60_000);
+
+  it("sends back the whole profile with only what was changed, and opens on it when there is none", async () => {
+    const tab = (await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: "PUT" })).json()) as Target;
+    const page = await Page.attach(tab);
+    const errors: string[] = [];
+    page.on("Runtime.exceptionThrown", (p) => void errors.push(JSON.stringify(p).slice(0, 300)));
+    const open = async () => {
+      await page.navigate(origin);
+      await sleep(300);
+      for (let i = 0; i < 40 && !(await page.evaluate<boolean>("!!document.querySelector('#profileSave')").catch(() => false)); i++) await sleep(150);
+    };
+    await open();
+    const type = (id: string, v: string) => page.call("(id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); }", id, v);
+    await type("f-name-first", "Grace");
+    await type("f-experience-0-bullets", "Did one thing\nDid another");
+    await type("f-preferences-terms", "Summer 2027");
+    await type("f-preferences-termMonths-min", "4");
+    await type("f-preferences-termMonths-max", "4");
+    await type("f-education-0-gpa-cumulative", "");
+    await type("f-education-0-gpa-volunteer", "");
+    await page.evaluate("document.querySelector('[data-add=\"5\"]').click()");
+    await type("f-experience-1-company", "Second Co");
+    const n = posts.length;
+    await page.evaluate("document.querySelector('#profileSave').click()");
+    for (let i = 0; i < 30 && posts.length === n; i++) await sleep(100);
+    const sent = posts[n] as { path: string; token: string; body: { version: string; profile: Record<string, never> } };
+    expect(sent).toMatchObject({ path: "/api/profile", token: TOKEN, body: { version: "v1" } });
+    const saved = ProfileSchema.parse(sent.body.profile);
+    expect(saved.name.first).toBe("Grace");
+    expect(saved.preferences).toMatchObject({ terms: ["Summer 2027"], termMonths: { min: 4, max: 4 } });
+    expect(saved.experience.map((e) => e.company)).toEqual(["Example Corp", "Second Co"]);
+    expect(saved.experience[0]?.bullets).toEqual(["Did one thing", "Did another"]);
+    expect(saved.spokenLanguages).toEqual([{ name: "English", level: "Native" }]);
+    expect(saved.answers.length).toBeGreaterThan(2);
+    await sleep(300);
+    profileShown = { exists: false, version: "", resume: false, parts: PARTS, profile: blankProfile() };
+    await open();
+    expect(await page.evaluate<boolean>("document.querySelector('#s-profile').classList.contains('on')")).toBe(true);
+    // Nothing about the right to work is chosen for the person.
+    expect(await page.evaluate<string>("document.getElementById('f-workAuthorization-requiresSponsorshipElsewhere').value")).toBe("");
     expect(errors).toEqual([]);
     page.close();
   }, 60_000);

@@ -293,6 +293,11 @@ answer. A POST is taken only from the page itself (`fromThisPage`), as
 JSON, with the token the server made at start and put in that page
 (`hasToken`).
 
+The Profile screen is `src/profile/form.ts`: `profileForForm` hands over the
+profile with a version, and `saveProfile` takes it back only if the file is
+still that version and the schema accepts it. OSCARplus postings
+(`src/oscar/`) are shown there too, ready for the person to send.
+
 `buildNeeds` reads the queue and each set-aside job's last report. A
 review field becomes a question; `questionFor` decides whether the page
 may ask it (`ask`), or must point at the profile (`profile`: the right to

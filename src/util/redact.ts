@@ -16,7 +16,7 @@ const PATTERNS: RegExp[] = [
   /sk-ant-[A-Za-z0-9_-]+/g,
   /ya29\.[A-Za-z0-9._-]+/g,
   /\b1\/\/[A-Za-z0-9_-]{20,}/g,
-  /([?&](?:code|token|access_token|id_token|refresh_token|sig|signature|jwt|key|password|otp)=)[^&\s"']+/gi,
+  /([?&](?:code|token|access_token|id_token|refresh_token|app_key|sig|signature|jwt|key|password|otp)=)[^&\s"']+/gi,
 ];
 
 /** The text with every registered secret and every key-shaped string replaced. */

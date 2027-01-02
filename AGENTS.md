@@ -27,6 +27,7 @@ down as a skill:
 | tailor my resume, write a cover letter | `.claude/skills/tailor/SKILL.md` |
 | who should I contact about this job, write the message | `.claude/skills/outreach/SKILL.md` |
 | Workday, accounts, sign in | `.claude/skills/accounts/SKILL.md` |
+| check OSCARplus, my co-op postings | `.claude/skills/oscar/SKILL.md` |
 | run it every day | `.claude/skills/daily/SKILL.md` |
 | did anyone reply | `.claude/skills/inbox/SKILL.md` |
 | add my GitHub projects | `.claude/skills/expand/SKILL.md` |

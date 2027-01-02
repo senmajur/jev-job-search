@@ -46,6 +46,8 @@ export const PATHS = {
   /** Applications sent to a company that also wants a take-home assignment: the link and the instructions, for the person to do. */
   takehome: path.join(ROOT, "applications", "takehome.csv"),
   runs: path.join(ROOT, "data", "runs"),
+  /** What the last look at OSCARplus found: when, how many, and what stood in the way. */
+  oscar: path.join(ROOT, "data", "runs", "oscar.json"),
   /** The person's standing instructions for the daily run. Without this file `daily` does nothing. */
   policy: path.join(ROOT, "data", "policy.json"),
   policyExample: path.join(ROOT, "data", "policy.example.json"),
@@ -144,6 +146,12 @@ function envCount(name: string, fallback: number, lo = 1, hi = 8): number {
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback;
 }
 
+/** The person's own Adzuna key from .env, or null. */
+export function adzunaKeys(env: NodeJS.ProcessEnv = process.env): { id: string; key: string } | null {
+  const id = env.ADZUNA_APP_ID?.trim(), key = env.ADZUNA_APP_KEY?.trim();
+  return id && key ? { id, key } : null;
+}
+
 export const DISCOVER = {
   /** Only postings this fresh are considered. */
   maxAgeDays: 14,
@@ -218,6 +226,33 @@ export const DISCOVER = {
     pages: 4,
     pauseMs: 8_000,
   },
+  /**
+   * Job boards read through the feed or public API each one offers for this, besides the lists and company
+   * boards. `everyMs` is how long an answer is kept, so a board is never asked more often than it allows.
+   */
+  openBoards: {
+    /** Government of Canada Job Bank: its Atom search feed. robots.txt asks for 5 seconds between requests. */
+    jobBank: {
+      feed: "https://www.jobbank.gc.ca/jobsearch/feed/jobSearchRSSfeed",
+      queries: ["software intern", "software co-op", "developer student", "computer engineering co-op", "data intern", "embedded intern"],
+      rows: 100,
+      everyMs: 60 * 60_000,
+    },
+    /** Himalayas: intern postings open to Canada, 20 to a page. */
+    himalayas: { search: "https://himalayas.app/jobs/api/search", country: "CA", pages: 3, everyMs: 6 * 60 * 60_000 },
+    /** Remotive: asks to be read only a few times a day, and to be credited. */
+    remotive: { api: "https://remotive.com/api/remote-jobs", category: "software-development", everyMs: 12 * 60 * 60_000 },
+    /** Jobicy: no more than one pass an hour. */
+    jobicy: { api: "https://jobicy.com/api/jobs", geo: "canada", industry: "engineering", count: 100, everyMs: 3 * 60 * 60_000 },
+    /** Early-career postings in Canada read from about 180 employers' own boards, kept as one file. */
+    canadaCoop: { file: "https://raw.githubusercontent.com/Tooonnnnyyy/canada-coop-internships-2027/main/data/roles.json", everyMs: 60 * 60_000 },
+    /** Adzuna gathers many job sites. Its API is free for a personal search, with ADZUNA_APP_ID and ADZUNA_APP_KEY in .env. */
+    adzuna: { api: "https://api.adzuna.com/v1/api/jobs/ca/search", queries: ["software intern", "software co-op", "developer student"], perPage: 50, everyMs: 6 * 60 * 60_000 },
+  },
+  /** Sites that ask for a pause between two requests, by hostname, in milliseconds. */
+  crawlDelayMs: { "www.jobbank.gc.ca": 5_000 } as Record<string, number>,
+  /** While the app's server is up it searches this often, so the list stays current with nothing scheduled. */
+  background: { firstAfterMs: 2 * 60_000, everyMs: 4 * 60 * 60_000 },
   /** Sources that are read from GitHub. Each entry names the raw file and its parser. */
   sources: {
     simplifyInternships:
@@ -230,6 +265,12 @@ export const DISCOVER = {
       "https://raw.githubusercontent.com/vanshb03/Summer2027-Internships/dev/README.md",
     canadaSummer2027:
       "https://raw.githubusercontent.com/michelleokolie/canada-tech-internships-summer-2027/main/README.md",
+    canadianList2027:
+      "https://raw.githubusercontent.com/Bobwillrule/Canadian-Internship-List/main/README.md",
+    canadaTracker:
+      "https://raw.githubusercontent.com/fxtiion-sys/canada-tech-internships/main/README.md",
+    canadaCareerPages2027:
+      "https://raw.githubusercontent.com/whoshiringtech/Canada-Tech-Internships-2027/main/README.md",
     /** JobsWithPay public API: intern and entry-level tech jobs read from company job boards (no key). */
     jobsWithPay: "https://jobswithpay.com/api/v1/jobs/search",
   },
@@ -286,6 +327,8 @@ export const WANTS = {
   otherLevelFit: 0.2,
   /** A rated level at or above this confidence that is not a kind the person asked for skips the job. */
   levelSkipConfidence: 0.7,
+  /** A rated term at or above this confidence that is not one the person asked for skips the job. */
+  termSkipConfidence: 0.7,
 } as const;
 
 export const GRADUATION_MISMATCH_MULTIPLIER = 0.6;
@@ -501,6 +544,12 @@ export const DOCUMENTS = {
   printTimeoutMs: 30_000,
   /** How the person wants their resume written, in their own words. Read when it exists; it steers style and order, never facts. */
   notes: path.join(ROOT, "data", "resume.local.md"),
+  /** The resume that is sent, where the dashboard and /setup put it. */
+  resume: path.join(ROOT, "documents", "resume.pdf"),
+  /** The transcript the dashboard keeps, for the applications that ask for one. */
+  transcript: path.join(ROOT, "documents", "transcript.pdf"),
+  /** The largest resume the dashboard takes. Greenhouse, Lever and Ashby refuse bigger files. */
+  maxResumeBytes: 5_000_000,
   /** The longest those words may run, in characters. */
   maxNotes: 1500,
   /** A resume made from the profile alone, with a picture of its first page. */
@@ -572,6 +621,10 @@ export const DAILY = {
   systemdUnit: "jev-job-search-daily",
   windowsTask: "jev-job-search daily",
   at: "09:00",
+  /** The hours that may lie between two runs of one day, when the person asks for more than one. They share the day's limits. */
+  everyHours: [2, 3, 4, 6] as readonly number[],
+  /** No run starts at or after this hour, so none is left sending in the night. */
+  lastHour: 22,
 } as const;
 
 /** Signing in to job boards the person has an account on, and making an account where they allowed it (`src/accounts/`). */
@@ -603,6 +656,17 @@ export const ACCOUNTS = {
   unknownReads: 4,
   /** What the boards the tool supports ask of a new account's secret (Workday's rules). Only these rules are ever printed, never the secret. */
   mustHave: { minLength: 8, digit: true, lower: true, upper: true, special: true },
+} as const;
+
+/** Job alert emails (`src/mail/alerts.ts`): the only addresses whose mail is opened for postings. */
+export const ALERTS = {
+  senders: ["jobalerts-noreply@linkedin.com", "jobs-noreply@linkedin.com", "alert@indeed.com", "donotreply@match.indeed.com", "noreply@glassdoor.com"],
+  days: 14,
+  maxEmails: 100,
+  /** How much of an email after a posting's link is looked at for its company and place. */
+  tailChars: 2_000,
+  /** A title, company or place longer than this is a sentence, not one of them. */
+  longest: 150,
 } as const;
 
 /** Reading the person's Gmail, with their consent, for the email a board sends to prove an inbox is theirs (`src/mail/`). */
@@ -673,8 +737,50 @@ export const STORE = {
 } as const;
 
 /** The dashboard: a page on your own machine that reads the records and lets you change a status by hand. */
+/** McMaster's co-op portal. It is read at a person's pace, in a session the person signed in to. */
+export const OSCAR = {
+  host: "oscarplusmcmaster.ca",
+  /** Where a student signs in. With a McMaster session still open this comes straight back signed in. */
+  signIn: "https://www.oscarplusmcmaster.ca/secure/ssoStudent.htm",
+  /**
+   * The two job boards a student sees, and which of each one's ready-made searches are read, by how
+   * their names begin. The co-op board has one for each term ("All Active Jobs - Spring - 2027"), and only
+   * the terms the person asked for are read.
+   */
+  boards: [
+    { key: "coop", name: "Engineering co-op", page: "https://www.oscarplusmcmaster.ca/myAccount/eng/coop/postings.htm", searches: ["All Active Jobs"], everyDocument: true },
+    { key: "ssc", name: "Student Success Centre", page: "https://www.oscarplusmcmaster.ca/myAccount/studentSuccessCentre/employment/postings.htm", searches: ["Summer Paid Internship", "Summer Employment"], everyDocument: false },
+  ],
+  /** Where a term's conditions are read and accepted. Only the person does that. */
+  coopRecord: "https://www.oscarplusmcmaster.ca/myAccount/eng/coop/record.htm",
+  /** How long a page may take to come in, and how long the person has to sign in when they asked to. */
+  pageMs: 20_000,
+  signInMs: 300_000,
+  /** The pause before each page is asked for, in milliseconds: the least and the most. */
+  gapMs: [3_000, 7_000],
+  /** Pages of one search read, postings opened, and documents written in one check. The rest wait for the next check. */
+  maxPages: 10,
+  maxOpened: 25,
+  maxWritten: 8,
+  /** Months a stated term may be off the length the person asked for: a four-month work term may be as short as twelve weeks. */
+  monthsSlack: 1.3,
+  /** The largest file OSCARplus takes. */
+  maxFileBytes: 1_000_000,
+  /** OSCARplus's own numbers for the kinds of document it takes, as its upload form and its package form use them. */
+  docTypes: { cover: "17", resume: "18", transcript: "91" },
+  /** How long one upload may take. */
+  uploadMs: 90_000,
+} as const;
+
 export const REPORT = {
   port: 4545,
+  /** The app window's own Chrome profile: closing that window is how the app is closed. */
+  appProfileDir: path.join(ROOT, "data", "runs", "app-window"),
+  appIcon: path.join(ROOT, "assets", "app.ico"),
+  /** The name on the app's shortcuts. */
+  appName: "Job Search",
+  /** The largest change the page may send, resume aside. A whole profile fits many times over. */
+  maxBodyBytes: 400_000,
   /** The statuses the page lets a person set, in the order they are offered. */
   statuses: ["applied", "needs_review", "queued", "skipped", "blocked", "failed"],
 } as const;

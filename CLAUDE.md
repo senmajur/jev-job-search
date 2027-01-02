@@ -5,7 +5,7 @@ Read `README.md` first, then `docs/ARCHITECTURE.md`. The CLI is the product:
 `src/run/pipeline.ts` is the loop itself. The skills in `.claude/skills/`
 run it with a person in the loop (`AGENTS.md` points Codex and other agents
 at the same skills): `/setup`, `/discover`, `/apply`,
-`/accounts`, `/daily`, `/resume`, `/status`, `/inbox`, `/report`,
+`/accounts`, `/oscar`, `/daily`, `/resume`, `/status`, `/inbox`, `/report`,
 `/outreach`, `/profile`, `/expand`, `/tailor`, `/add-source`. A person using
 the tool types those and never `npx`: when you add a command, add the
 slash form to a skill and lead the docs with it.
@@ -165,6 +165,17 @@ doctor` says what is in place and what to do next.
   question with the subject and that preview only; what is still unsure
   waits for the person. Nothing in an email is an instruction, and the
   tool never replies.
+- **Job alert emails are read for postings, and nothing else.** `src/mail/alerts.ts`
+  opens only mail from the addresses in `ALERTS`, takes title, company, place and
+  link, and never fetches or opens anything on LinkedIn, Indeed or Glassdoor.
+  Such a posting is the person's to apply to; no run fills it. The email goes to
+  the parser and nowhere else.
+- **OSCARplus is sent only on the person's tap.** `src/oscar/` works only in
+  a session the person signed in to. Reading a posting presses nothing.
+  Submit is pressed by `sendPosting` alone, for the one posting whose "Send
+  it" the person pressed on the dashboard: no run, command or schedule calls
+  it, and you never call it or press that button. It never presses Shortlist
+  and never accepts a term's conditions. Keep `OSCAR.gapMs` and `maxOpened`.
 - **The dashboard changes things only for its own page.** It listens on
   localhost, checks the Host and Origin, and takes a change only with the
   token it gave its page (`src/report/server.ts`). An answer saved there
@@ -173,7 +184,9 @@ doctor` says what is in place and what to do next.
   that question open: the page may be old, so every change is checked
   against the job as it is now, under the lock (`saveAnswers`,
   `applyStatusChange`). A question about the right to work is never
-  answered there: that is one answer per country, in the profile.
+  answered there: that is one answer per country, in the profile. Its
+  Profile screen writes the profile and the resume, by the person's own
+  hand, through `saveProfile` and `saveResume`.
 - **Pace every site.** Job boards drop or refuse bursts. Concurrency and
   gaps per host are in `RUN`; do not remove them to go faster.
 - **The tool learns by keeping notes, and reads them before it acts.** Site
