@@ -8,6 +8,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 
 const APP = "dev.jobsearch.phone", OUT = "android/shots", PORT = 9333;
 mkdirSync(OUT, { recursive: true });
+/** What the page says, for the log of a run that failed. */
+let onPage: () => Promise<string> = async () => "";
 const adb = (...a: string[]) => {
   const r = spawnSync("adb", a, { maxBuffer: 64_000_000, timeout: 60_000 });
   if (r.status !== 0) throw new Error(`adb ${a.join(" ")}: ${r.stderr.toString()}${r.stdout.toString().slice(0, 500)}`);
@@ -24,6 +26,8 @@ async function until<T>(what: string, look: () => Promise<T> | T, ms = 90_000): 
     if (v) return v as NonNullable<T>;
   }
   shot("failed");
+  console.log(await onPage().catch(String));
+  console.log(adb("logcat", "-d", "-t", "400").toString().split("\n").filter((l) => /jobsearch|AndroidRuntime|chromium|System\.err/.test(l)).slice(-60).join("\n"));
   throw new Error(`waited in vain for: ${what}`);
 }
 
@@ -54,6 +58,7 @@ try {
       ws.addEventListener("message", hear);
       ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, returnByValue: true, awaitPromise: true } }));
     });
+  onPage = () => run<string>(`document.body.innerText.slice(0, 1500) + " | " + Phone.have().slice(0, 600)`);
   const says = (text: string) => until(text, () => run<boolean>(`document.body.innerText.includes(${JSON.stringify(text)})`));
 
   await sleep(1500);
