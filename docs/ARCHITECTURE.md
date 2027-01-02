@@ -296,12 +296,20 @@ of it. `routes.ts` is the whole of what the extension may ask.
 ## The dashboard (`src/report/`) and replies (`src/mail/status.ts`)
 
 The dashboard is the tool's main screen for a person: `server.ts` serves
-one page and a few JSON routes on localhost, `page.ts` is that page with
-its style and script inline, `data.ts` builds the totals and the table,
+one page and a few JSON routes on localhost, `page.ts` puts that page
+together from `page.css` and `page.client.js`, `data.ts` builds the totals and the table,
 and `needs.ts` builds what waits for the person and saves what they
 answer. A POST is taken only from the page itself (`fromThisPage`), as
 JSON, with the token the server made at start and put in that page
 (`hasToken`).
+
+The look is shared: `src/look/` holds the style, the typefaces and the
+stamps, one drawn for each company an application went to. The phone app and
+the Chrome panel hold copies, written by `npx tsx src/look/copy.ts`; a test
+fails when one is old. Stamps and special issues are worked out from the
+records each time. Only which stamps were seen and which days the desk was
+clear are kept, in the browser. A stamp comes down only after the server
+says the application went out.
 
 The Profile screen is `src/profile/form.ts`: `profileForForm` hands over the
 profile with a version, and `saveProfile` takes it back only if the file is

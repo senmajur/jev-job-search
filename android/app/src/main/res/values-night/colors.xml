@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_card">#191C23</color>
-    <color name="widget_ink">#E8EAEE</color>
-    <color name="widget_muted">#9AA2B1</color>
+    <color name="mat">#0C2A23</color>
+    <color name="widget_card">#0C2A23</color>
+    <color name="widget_ink">#E9F5EF</color>
+    <color name="widget_muted">#9DBFB1</color>
 </resources>

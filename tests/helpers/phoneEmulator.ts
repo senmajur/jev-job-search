@@ -101,7 +101,7 @@ try {
   await until("the widget on the home screen", () => /\d things need you/.test(seen()) && seen().includes("Initech: due"), 40_000);
   shot("6-widget");
   await tapOn("the widget's last line", /\d+ sent, /);
-  await until("the widget opened the sent list", () => run<boolean>(`document.querySelector("nav .on").innerText === "Sent"`), 20_000);
+  await until("the widget opened the sent list", () => run<boolean>(`document.querySelector("nav .on").innerText === "Stamps"`), 20_000);
   await run(`document.querySelector("[data-screen=needs]").click(); document.querySelector("[data-do=pass]").click()`);
   await until("the tap left", () => run<boolean>(`document.querySelector("#main").innerText.includes("Undo")`));
   adb("shell", "input", "keyevent", "KEYCODE_HOME");

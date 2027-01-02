@@ -12,6 +12,11 @@ changed for a person using the tool and what changed for a contributor.
 ## [Unreleased]
 
 ### Added
+- A new look for the dashboard, the phone app, its widget and the Chrome
+  panel (`src/look/`). The dashboard opens on a desk that shows what needs you
+  one letter at a time, keeps itself up to date, and walks you through setting
+  up. Every application sent earns its company's stamp; replies postmark it
+  and an interview turns it gold. Nothing is sent any differently.
 - An Android app (`android/`, see `docs/PHONE.md`): what needs you, the
   documents written for each OSCARplus posting, "Send it", notifications and
   a home screen widget. The laptop opens no port; the two talk through an

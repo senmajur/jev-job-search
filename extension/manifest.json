@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Job Search",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuSs11UZInbtJvAB9m4XNMrL6bmgxffZVZcHXX+WmSLXdC4D48F9TE3ahl5Um/FC8e62p5Kep4/qve1PmYEtreKLUiRELoUp7JF9uV0CNp5/ruQcK3SBXhOCUnULr0KqEDfB7DRlQ1Y7ZM8qJfi+8xH1admaTlSCRb29TIG+qMxKV2D5oS0yjG06Nd6PjwEPqdCR2hfVl2i9YpoSjtUOqWosiRKOVuIKebkYjTuEqdvMV6VtXE+t2y0Hq5eugjQOgZy+OSujhigNDvOKwnoxf/g1MfTbIjLG5SmRWKNPQ0KJJs+zvyXx+EQ7ja2UvTpvrwpD53+Zq3rdcLTbYDLQy8QIDAQAB",
   "description": "Apply to the job you are looking at with your own job search tool on this computer.",
   "minimum_chrome_version": "120",

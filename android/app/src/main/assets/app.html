@@ -1,55 +1,60 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; font-src data:; img-src 'self'">
 <title>Job Search</title>
+<link rel="stylesheet" href="look.css">
 <style>
-  :root { color-scheme: light dark; --ink: #16181d; --muted: #5f6672; --line: #e2e5ea; --bg: #f6f7f9; --card: #fff; --accent: #2563eb; --on: #fff; --good: #15803d; --warn: #b45309; }
-  @media (prefers-color-scheme: dark) { :root { --ink: #e8eaee; --muted: #9aa2b1; --line: #2a2f3a; --bg: #0f1115; --card: #191c23; --accent: #6ea8fe; --on: #0b1220; --good: #4ade80; --warn: #fbbf24; } }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; margin: 0; }
-  body { font: 16px/1.45 Roboto, system-ui, sans-serif; color: var(--ink); background: var(--bg); display: flex; flex-direction: column; overflow-wrap: anywhere; }
-  header { padding: 14px 20px 10px; display: flex; align-items: center; gap: 12px; }
-  header h1 { font-size: 22px; margin: 0; flex: 1; }
-  header p { margin: 0; }
-  #seen { padding: 0 20px 10px; margin: 0; color: var(--muted); font-size: 14px; }
-  main { flex: 1; overflow-y: auto; padding: 4px 16px 28px; }
-  nav { display: flex; border-top: 1px solid var(--line); background: var(--card); }
-  nav button { flex: 1; min-height: 56px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; }
-  nav button.on { color: var(--accent); font-weight: 600; box-shadow: inset 0 2px var(--accent); }
-  h2 { font-size: 15px; font-weight: 600; color: var(--muted); margin: 22px 4px 8px; }
-  .item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
-  .item h3 { margin: 0; font-size: 18px; line-height: 1.3; }
-  .item p { margin: 6px 0; }
-  .note { color: var(--muted); font-size: 14px; } .warn { color: var(--warn); } .good { color: var(--good); }
-  .row { display: flex; gap: 10px; margin-top: 12px; } .row > * { flex: 1; }
-  button.b { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: none; color: var(--accent); font: inherit; font-weight: 500; padding: 8px 12px; }
-  button.main { background: var(--accent); border-color: var(--accent); color: var(--on); }
-  button:disabled { opacity: .5; }
-  button:focus-visible, a:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-  a { color: var(--accent); }
-  select, textarea { width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 11px; min-height: 48px; }
-  textarea { min-height: 84px; }
-  label.keep { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 14px; color: var(--muted); } label.keep input { width: 20px; height: 20px; }
-  .q { font-weight: 500; margin: 14px 0 6px !important; }
-  .line { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); } .line:last-child { border: 0; } .line div { flex: 1; } .line time { color: var(--muted); font-size: 14px; white-space: nowrap; }
-  .sheet { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; z-index: 2; }
-  .sheet .pages { flex: 1; overflow: auto; padding: 0 8px 16px; } .sheet img { width: 100%; display: block; margin-bottom: 8px; border-radius: 4px; background: #fff; } .sheet .pages.big img { width: 200%; }
-  .start { max-width: 460px; margin: 6vh auto 0; } .start li { margin: 10px 0; }
+  * { -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+  header { padding: 16px 18px 4px; display: flex; align-items: center; gap: 12px; color: var(--onmat); }
+  header h1 { font-size: 34px; flex: 1; }
+  #again { min-width: 44px; padding: 8px; background: none; border: 0; box-shadow: none; color: var(--onmat2); font-size: 15px; }
+  #seen { padding: 0 18px 12px; margin: 0; color: var(--onmat2); font-size: 15px; }
+  main { flex: 1; overflow-y: auto; padding: 2px 16px 24px; }
+  nav { display: flex; gap: 6px; padding: 8px 12px; background: var(--mat2); }
+  nav button { flex: 1; min-height: 50px; border: 0; border-radius: 8px; background: none; color: var(--onmat2); font-weight: 600; }
+  nav button.on { background: var(--onmat); color: #14211c; }
+  nav b { display: inline-block; min-width: 22px; padding: 0 6px; border-radius: 11px; background: var(--yellow); color: #14211c; }
+  .item { background: var(--paper); border-radius: 6px; padding: 20px 18px; margin-bottom: 14px; box-shadow: 0 2px 0 rgba(0,0,0,.22); }
+  .item h3 { font-size: 30px; } .item p { margin: 6px 0; } .item > .b { margin-top: 10px; }
+  .top { display: grid; grid-template-columns: minmax(0, 1fr) 74px; gap: 12px; } .role { font-size: 18px; }
+  .tag { display: inline-block; margin: 0 5px 6px 0; padding: 3px 9px; border-radius: 4px; background: var(--tint); font-size: 14px; font-weight: 600; } .tag.due { background: var(--yellow); color: #14211c; } .tag.now { background: var(--red); color: #fff; }
+  .deck { display: flex; align-items: flex-start; gap: 12px; margin: 0 -16px; padding: 0 16px 4px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .deck::-webkit-scrollbar { display: none; }
+  .deck .item { flex: 0 0 calc(100% - 22px); scroll-snap-align: center; } .deck .item:only-child { flex-basis: 100%; }
+  .pile { display: flex; gap: 7px; margin: 0 -16px 12px; padding: 3px 16px; overflow-x: auto; scrollbar-width: none; } .pile::-webkit-scrollbar { display: none; }
+  .pile button { flex: none; max-width: 150px; min-height: 44px; padding: 8px 13px; border: 0; border-radius: 6px; background: var(--mat2); color: var(--onmat); font: 700 18px/1.1 var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background .2s, color .2s; } .pile button.on { background: var(--onmat); color: #14211c; }
+  .row { display: flex; gap: 10px; margin-top: 14px; } .row > * { flex: 1; padding: 8px; }
+  .key.main { min-height: 52px; font-size: 18px; }
+  .q { font-weight: 600; margin: 16px 0 6px !important; }
+  #pack { display: flex; align-items: center; gap: 14px; width: 100%; margin-bottom: 14px; padding: 12px 16px; border: 0; border-radius: 6px; background: var(--yellow); color: #14211c; text-align: left; font: 700 22px/1.1 var(--title); } #pack .stamp { width: 42px; flex: none; transform: rotate(-7deg); } #pack span { margin-left: auto; font: 600 15px/1 Barlow, sans-serif; text-decoration: underline; text-underline-offset: 3px; }
+  .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 20px 14px; color: var(--onmat); font-size: 14px; line-height: 1.3; } .album a { color: var(--onmat2); } .album b { display: block; margin-top: 6px; } .album .new { animation: deal .55s var(--spring) both; animation-delay: calc(var(--i) * 110ms); } .album .slot { color: var(--onmat2); }
+  @keyframes deal { from { transform: translateY(70px) rotate(12deg) scale(.7); opacity: 0; } }
+  .three { display: flex; gap: 26px; margin: 0 2px 20px; color: var(--onmat2); font-size: 14px; } .three strong { display: block; font: 700 38px/1 var(--title); color: var(--onmat); }
+  .clear { text-align: center; padding: 34px 20px; } .clear svg { width: 150px; margin-bottom: 14px; }
+  .sheet { position: fixed; inset: 0; background: var(--mat); display: flex; flex-direction: column; z-index: 2; animation: drop .25s var(--spring); }
+  .sheet .pages { flex: 1; overflow: auto; padding: 12px 8px 16px; } .sheet .pages > p { color: var(--onmat); } .sheet img { width: 100%; display: block; margin-bottom: 8px; border-radius: 4px; background: #fff; } .sheet .pages.big img { width: 200%; }
+  .start { max-width: 460px; margin: 3vh auto 0; } .start li { margin: 10px 0; } .start .three-stamps { display: flex; gap: 10px; margin-bottom: 18px; } .start .stamp { width: 74px; } .start .stamp:nth-child(2) { transform: translateY(8px) rotate(4deg); }
 </style></head>
-<body>
-<header><h1 id="title">Job Search</h1><button class="b" id="again" hidden>Refresh</button></header>
+<body class="mat">
+<header><h1 id="title">Job Search</h1><button class="b key" id="again" hidden>Refresh</button></header>
 <p id="seen" role="status"></p>
 <main id="main"></main>
 <nav id="nav" hidden></nav>
 <div id="sheet"></div>
+<script src="look.js"></script>
 <script>
 (() => {
+  const { esc, stamp, slot, belt } = Look;
   const $ = (s) => document.querySelector(s);
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const waits = new Map();
   let n = 0, all = JSON.parse(Phone.have()), screen = Phone.start(), problem = "", timer = null, open = null;
   const drafts = {};
+  // Which stamps were seen, by id only. Losing it loses nothing else.
+  const seenOnes = () => { try { return JSON.parse(localStorage.getItem("seen")) || []; } catch { return []; } };
+  const fresh = () => { const was = new Set(seenOnes()); return all.state ? all.state.sent.filter((r) => !was.has(r.id)) : []; };
+  let dealt = new Set(), shownOn = "", drawn = null, at = "";
   const ask = (fn, ...a) => new Promise((done) => { const call = String(++n); waits.set(call, done); Phone[fn](call, ...a); });
   window.answered = (call, text) => { const done = waits.get(call); waits.delete(call); if (done) done(JSON.parse(text)); };
   const ago = (ms) => { const m = Math.round(ms / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
@@ -66,66 +71,90 @@
   function tapped(t) {
     const words = { send: "On its way", pass: "Not for me", sent: "I sent it", answer: "Your answer", settle: "Your answer", mail: "Your answer" }[t.do];
     if (t.done) return '<p class="good" role="status">' + esc(t.done.say) + "</p>";
-    return '<p class="good" role="status">' + words + (t.do === "send" ? ": " : " is saved: ") + (awake() ? "your laptop picks it up in a few seconds." : "it happens when your laptop is next on, within a day.") + '</p><button class="b" data-back="' + esc(t.name) + '">Undo</button>';
+    return (t.do === "send" ? belt(1, true) : "") + '<p class="good" role="status">' + words + (t.do === "send" ? ": " : " is saved: ") + (awake() ? "your laptop picks it up in a few seconds." : "it happens when your laptop is next on, within a day.") + '</p><button class="b key" data-back="' + esc(t.name) + '">Undo</button>';
   }
   const failed = (t) => (t && t.done && !t.done.working && !t.done.ok ? '<p class="warn">' + esc(t.done.say) + "</p>" : "");
   const gone = (t) => t && t.done && !t.done.working && t.done.ok && all.state.at < t.done.at;
 
   function needs() {
-    const x = all.state.needs, out = [];
+    const x = all.state.needs, out = [], cards = [], got = fresh();
+    const head = (name, role, tags, where) => '<div class="top"><div>' + tags.map(([t, c]) => '<span class="tag ' + (c || "") + '">' + esc(t) + "</span>").join("") + "<h3>" + esc(name) + '</h3><p class="role">' + role + "</p></div><div>" + slot(where) + "</div></div>";
+    if (got.length) out.push('<button id="pack">' + stamp(got[0].company, { reply: got[0].response }) + got.length + (got.length === 1 ? " new stamp" : " new stamps") + "<span>See</span></button>");
     for (const p of x.oscarProblems) out.push('<div class="item"><h3>OSCARplus</h3><p class="warn">' + esc(p) + "</p></div>");
     const part = (title, kind, list, draw) => {
       const keep = list.filter((i) => !DO[kind] || !gone(tapFor(kind, i.id)));
-      if (keep.length) out.push("<h2>" + title + "</h2>", ...keep.map((i) => { const t = DO[kind] ? tapFor(kind, i.id) : null; return '<div class="item" data-id="' + esc(i.id) + '">' + draw(i, t) + "</div>"; }));
+      for (const i of keep) { const t = DO[kind] ? tapFor(kind, i.id) : null, hot = kind === "mail" && ["interview", "offer", "assessment"].includes(i.kind); cards[hot ? "unshift" : "push"]([i.id, i.company || i.subject, '<div class="item" data-id="' + esc(i.id) + '">' + draw(i, t, title) + "</div>"]); }
     };
-    part("Ready for you to send", "oscar", x.oscar, (o, t) => "<h3>" + esc(o.company) + "</h3><p>" + esc(o.title) + "</p>" +
-      '<p class="note">' + (o.deadline ? "<span" + (left(o.deadline) <= 2 ? ' class="warn"' : "") + ">" + esc(due(o.deadline)) + "</span> · " : "") + "OSCARplus " + esc(o.number) + (o.score == null ? "" : " · " + Math.round(o.score * 100) + "% fit") + "</p>" +
+    part("Ready for you to send", "oscar", [...x.oscar].sort((a, b) => String(a.deadline || "9").localeCompare(String(b.deadline || "9"))), (o, t) => head(o.company, esc(o.title), [...(o.deadline ? [[due(o.deadline), left(o.deadline) <= 2 ? "now" : "due"]] : []), ["OSCARplus " + o.number], ...(o.score == null ? [] : [[Math.round(o.score * 100) + "% fit"]])], "Send it") +
       (o.average ? '<p class="warn">It states a minimum average. Check that you meet it.</p>' : "") +
       (o.extra ? "<details><summary>What the posting says about applying</summary><p>" + esc(o.extra) + "</p></details>" : "") +
       (o.website ? '<p>It also names the employer’s site: <a href="' + esc(o.website) + '">open it</a></p>' : "") +
-      (o.resume ? '<div class="row"><button class="b" data-paper="resume">See resume</button>' + (o.cover ? '<button class="b" data-paper="cover">See cover letter</button>' : "") + "</div>" : '<p class="note">Its documents are written at the next check.</p>') +
-      (standing(t) ? tapped(t) : failed(t) + (o.sendable ? '<div class="row"><button class="b main" data-do="send">Send it</button></div>' : o.resume ? '<p class="note">This one is applied to on the employer’s own site.</p>' : "") +
-        '<div class="row"><button class="b" data-do="pass">Not for me</button><button class="b" data-do="sent">I sent it myself</button></div>'));
-    part("Questions only you can answer", "questions", x.questions, (j, t) => "<h3>" + esc(j.company) + '</h3><p><a href="' + esc(j.link) + '">' + esc(j.title) + "</a></p>" +
+      (o.resume ? '<div class="row"><button class="b key" data-paper="resume">See resume</button>' + (o.cover ? '<button class="b key" data-paper="cover">See cover letter</button>' : "") + "</div>" : '<p class="note">Its documents are written at the next check.</p>') +
+      (standing(t) ? tapped(t) : failed(t) + (o.sendable ? '<div class="row"><button class="b key main" data-do="send">Send it</button></div>' : o.resume ? '<p class="note">This one is applied to on the employer’s own site.</p>' : "") +
+        '<div class="row"><button class="b key" data-do="pass">Not for me</button><button class="b key" data-do="sent">I sent it myself</button></div>'));
+    part("Questions only you can answer", "questions", x.questions, (j, t) => head(j.company, '<a href="' + esc(j.link) + '">' + esc(j.title) + "</a>", [["Needs your answer", "due"]], "Next run") +
       (standing(t) ? tapped(t) : failed(t) + j.items.map((q, i) => '<p class="q" id="q-' + esc(j.id) + i + '">' + esc(q.question) + "</p>" + (q.kind !== "ask" ? '<p class="note">' + esc(q.note) + "</p>" :
         (q.options.length ? '<select data-q="' + i + '" aria-labelledby="q-' + esc(j.id) + i + '"><option value="">Choose</option>' + q.options.map((o) => "<option>" + esc(o) + "</option>").join("") + "</select>" : '<textarea data-q="' + i + '" aria-labelledby="q-' + esc(j.id) + i + '" placeholder="Your answer"></textarea>') +
         (q.canRemember ? '<label class="keep"><input type="checkbox" data-keep="' + i + '"> Remember for future applications</label>' : ""))).join("") +
-        (j.items.some((q) => q.kind === "ask") ? '<div class="row"><button class="b main" data-do="answer">Save answer</button></div>' : "")));
-    part("Needs you at the laptop", "waiting", x.waiting, (w) => "<h3>" + esc(w.company) + "</h3><p>" + esc(w.title) + "</p><p>To do: " + esc(w.todo) + "</p>" + (w.mail ? '<p><a href="' + esc(w.mail) + '">Find the email</a></p>' : ""));
-    part("Sent, but not confirmed", "unconfirmed", x.unconfirmed, (u, t) => "<h3>" + esc(u.company) + '</h3><p><a href="' + esc(u.link) + '">' + esc(u.title) + "</a></p>" +
-      (standing(t) ? tapped(t) : failed(t) + '<p class="note">Did they email you a confirmation?</p><div class="row"><button class="b main" data-do="applied">Yes, they did</button><button class="b" data-do="queued">It was not sent</button></div>'));
+        (j.items.some((q) => q.kind === "ask") ? '<div class="row"><button class="b key main" data-do="answer">Save answer</button></div>' : "")));
+    part("Needs you at the laptop", "waiting", x.waiting, (w) => head(w.company, esc(w.title), [["At the laptop", "due"]], "Almost") + "<p>To do: " + esc(w.todo) + "</p>" + (w.mail ? '<p><a href="' + esc(w.mail) + '">Find the email</a></p>' : ""));
+    part("Sent, but not confirmed", "unconfirmed", x.unconfirmed, (u, t) => head(u.company, '<a href="' + esc(u.link) + '">' + esc(u.title) + "</a>", [["No confirmation seen", "due"]], "Arrived?") +
+      (standing(t) ? tapped(t) : failed(t) + '<p class="note">Did they email you a confirmation?</p><div class="row"><button class="b key main" data-do="applied">Yes, they did</button><button class="b key" data-do="queued">It was not sent</button></div>'));
     const KINDS = { confirmation: "They received it", interview: "They want an interview", assessment: "They sent an assessment", offer: "They made an offer", rejection: "They said no" };
-    part("Emails to sort", "mail", x.mail, (m, t) => "<h3>" + esc(m.subject) + '</h3><p class="note">' + esc(m.from) + ", " + esc(day(m.on)) + "</p>" +
+    part("Emails to sort", "mail", x.mail, (m, t) => head(m.subject, esc(m.from) + ", " + esc(day(m.on)), [["Email to sort"]], "Reply") +
       (standing(t) ? tapped(t) : failed(t) + (m.jobs.length ? '<p class="q">Which application?</p><select data-mjob aria-label="Which application"><option value="">Choose</option>' + m.jobs.map((j) => '<option value="' + esc(j.id) + '">' + esc(j.company + ": " + j.title) + "</option>").join("") + '</select><p class="q">What does it say?</p><select data-mkind aria-label="What it says">' + Object.entries(KINDS).map(([k, l]) => '<option value="' + k + '"' + (k === m.kind ? " selected" : "") + ">" + l + "</option>").join("") + "</select>" : "") +
-        '<div class="row">' + (m.jobs.length ? '<button class="b main" data-do="mail">Save</button>' : "") + '<button class="b" data-do="nomail">Not about a job</button></div>'));
-    const nothing = '<div class="item"><h3>Nothing needs you</h3><p class="note">' + (all.state.next ? "Your laptop looks for jobs again " + esc(new Date(all.state.next).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })) + "." : "The automatic runs are off. Turn them on in Automation on your laptop.") + "</p></div>";
-    return out.join("") || nothing;
+        '<div class="row">' + (m.jobs.length ? '<button class="b key main" data-do="mail">Save</button>' : "") + '<button class="b key" data-do="nomail">Not about a job</button></div>'));
+    const nothing = '<div class="item clear"><svg viewBox="0 0 170 92" aria-hidden="true"><path d="M6 8h128v80H6z" fill="#fffdf7" stroke="#b6c6bd" stroke-width="2"/><path d="M6 8l64 44 64-44" fill="none" stroke="#b6c6bd" stroke-width="2.5"/><g transform="translate(130 42) rotate(-14)"><circle r="34" fill="#d9261c"/><circle r="27" fill="none" stroke="#fffdf7" stroke-width="2"/><path d="M-14 1l10 10 18-21" fill="none" stroke="#fffdf7" stroke-width="7"/></g></svg><h3>Nothing needs you</h3><p class="note">' + (all.state.next ? "Your laptop looks for jobs again " + esc(new Date(all.state.next).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })) + "." : "The automatic runs are off. Turn them on in Automation on your laptop.") + "</p></div>";
+    if (!cards.length && !x.oscarProblems.length) out.push(nothing);
+    if (cards.length > 1) out.push('<div class="pile" aria-label="What needs you">' + cards.map(([id, name]) => '<button data-to="' + esc(id) + '">' + esc(name) + "</button>").join("") + "</div>");
+    if (cards.length) out.push('<div class="deck">' + cards.map((c) => c[2]).join("") + "</div>");
+    return out.join("");
   }
   function sent() {
     const s = all.state, REPLY = { confirmation: "Received", interview: "Interview", assessment: "Assessment", offer: "Offer", rejection: "Said no" };
-    return '<p style="margin:4px">' + s.totals.applied + " sent in all, " + s.totals.appliedToday + " today. " + s.totals.queued + " more in the queue.</p>" +
-      (s.sent.length ? '<div class="item">' + s.sent.map((r) => '<div class="line"><div><b>' + esc(r.company) + "</b><br>" + (/^https?:/.test(r.link) ? '<a href="' + esc(r.link) + '">' + esc(r.role) + "</a>" : esc(r.role)) + (r.response ? '<br><span class="' + (r.response === "rejection" ? "note" : "good") + '">' + esc(REPLY[r.response] || r.response) + "</span>" : "") + "</div><time>" + esc(day(r.on)) + "</time></div>").join("") + "</div>" : '<div class="item"><p class="note">Applications show up here once they are sent.</p></div>');
+    let n = 0;
+    return '<div class="three"><div><strong>' + s.totals.applied + "</strong>sent in all</div><div><strong>" + s.totals.appliedToday + "</strong>today</div><div><strong>" + s.totals.queued + "</strong>ready to go</div></div>" +
+      '<div class="album">' + (s.sent.length ? s.sent.map((r) => "<div" + (dealt.has(r.id) ? ' class="new" style="--i:' + Math.min(n++, 12) + '"' : "") + ">" + stamp(r.company, { reply: r.response }) + "<b>" + esc(r.company) + "</b>" + (/^https?:/.test(r.link) ? '<a href="' + esc(r.link) + '">' + esc(r.role) + "</a>" : esc(r.role)) + "<br>" + esc(day(r.on)) + (r.response ? ", " + esc(REPLY[r.response] || r.response).toLowerCase() : "") + "</div>").join("") : slot("First letter") + slot() + slot()) + "</div>" + (s.sent.length ? "" : '<p style="color:var(--onmat);margin-top:16px">Every application that goes out earns its company’s stamp.</p>');
   }
   function setup() {
-    return '<div class="start"><h3 style="font-size:20px;margin:0">Connect to your laptop</h3><ol><li>Open <b>Job Search</b> on your laptop.</li><li>Go to <b>Phone</b> and press <b>Show the code</b>.</li><li>Scan it here.</li></ol><div class="row"><button class="b main" id="scan">Scan the code</button></div>' +
-      '<p class="warn" id="say" role="alert"></p><details><summary>Paste the code instead</summary><p><textarea id="code" aria-label="Pairing code"></textarea></p><button class="b" id="paste">Connect</button></details></div>';
+    return '<div class="start item"><div class="three-stamps">' + stamp("Connect", { picture: 3 }) + stamp("Scan", { picture: 4 }) + stamp("Apply", { picture: 5 }) + "</div>" + '<h3>Connect to your laptop</h3><ol><li>Open <b>Job Search</b> on your laptop.</li><li>Go to <b>Phone</b> and press <b>Show the code</b>.</li><li>Scan it here.</li></ol><div class="row"><button class="b key main" id="scan">Scan the code</button></div>' +
+      '<p class="warn" id="say" role="alert"></p><details><summary>Paste the code instead</summary><p><textarea id="code" aria-label="Pairing code"></textarea></p><button class="b key" id="paste">Connect</button></details></div>';
   }
   function draw() {
     $("#nav").hidden = !all.paired; $("#again").hidden = !all.paired;
-    if (!all.paired) { $("#seen").textContent = ""; $("#main").innerHTML = setup(); return; }
+    if (!all.paired) { $("#seen").textContent = ""; if (drawn !== "setup") $("#main").innerHTML = setup(); drawn = "setup"; return; }
     const s = all.state;
     $("#seen").textContent = problem || (!s ? "Waiting for your laptop. Keep Job Search running there." : awake() ? (s.running ? "Your laptop is applying now" : "Your laptop is on") : "Your laptop is off or asleep. Last there " + ago(Date.now() - s.at) + ".");
     const count = s ? s.needs.oscar.length + s.needs.questions.length + s.needs.waiting.length + s.needs.unconfirmed.length + s.needs.mail.length : 0;
-    $("#nav").innerHTML = [["needs", "Needs you" + (count ? " (" + count + ")" : "")], ["sent", "Sent"], ["more", "Settings"]].map(([k, l]) => '<button data-screen="' + k + '" class="' + (k === screen ? "on" : "") + '"' + (k === screen ? ' aria-current="page"' : "") + ">" + l + "</button>").join("");
-    const more = '<div class="item"><h3>Home screen widget</h3><p class="note">See what needs you without opening the app.</p><button class="b" id="widget">Add the widget</button><p class="note" id="widgetSay" role="status"></p></div>' + '<div class="item"><h3>This phone</h3><p class="note">It looks for news about every 15 minutes and notifies you. What it gets from your laptop is encrypted, and only these two can read it.</p><button class="b" id="unpair">Disconnect this phone</button></div><p class="note" style="margin:4px">Your profile, rules and schedule are on your laptop, in Job Search.</p>';
+    $("#title").textContent = screen === "more" ? "Settings" : screen === "sent" ? "Stamps" : !s ? "Job Search" : count ? count + (count === 1 ? " thing needs you" : " things need you") : "Your desk is clear";
+    $("#nav").innerHTML = [["needs", "Desk" + (count ? " <b>" + count + "</b>" : "")], ["sent", "Stamps"], ["more", "Settings"]].map(([k, l]) => '<button data-screen="' + k + '" class="' + (k === screen ? "on" : "") + '"' + (k === screen ? ' aria-current="page"' : "") + ">" + l + "</button>").join("");
+    const more = '<div class="item"><h3>Home screen widget</h3><p class="note">See what needs you without opening the app.</p><button class="b key" id="widget">Add the widget</button><p class="note" id="widgetSay" role="status"></p></div>' + '<div class="item"><h3>This phone</h3><p class="note">It looks for news about every 15 minutes and notifies you. What it gets from your laptop is encrypted, and only these two can read it.</p><button class="b key" id="unpair">Disconnect this phone</button></div><p style="margin:4px;color:var(--onmat2)">Your profile, rules and schedule are on your laptop, in Job Search.</p>';
+    if (s && screen === "sent" && shownOn !== "sent") { dealt = new Set(fresh().map((r) => r.id)); try { localStorage.setItem("seen", JSON.stringify(s.sent.map((r) => r.id))); } catch { /* it is only a memory */ } }
+    shownOn = screen;
+    const html = screen === "more" ? more : !s ? "" : screen === "sent" ? sent() : needs();
+    // Nothing new: the page stays as it is, with its scroll and what is being typed.
+    if (html === drawn) return;
+    drawn = html;
     // What is half typed is put back after the redraw, with the cursor where it was.
     const fields = () => [...document.querySelectorAll("#main [data-id] :is(select, textarea, input)")].map((el) => [el.closest("[data-id]").dataset.id + JSON.stringify(el.dataset), el]);
     const on = document.activeElement;
     let focus = null;
     for (const [k, el] of fields()) { drafts[k] = el.type === "checkbox" ? el.checked : el.value; if (el === on) focus = [k, el.selectionStart]; }
-    $("#main").innerHTML = screen === "more" ? more : !s ? "" : screen === "sent" ? sent() : needs();
+    const top = at;
+    $("#main").innerHTML = html;
+    if (top) to(top, "instant");
+    spot();
     for (const [k, el] of fields()) { if (k in drafts) { if (el.type === "checkbox") el.checked = drafts[k]; else el.value = drafts[k]; } if (focus && focus[0] === k) { el.focus({ preventScroll: true }); if (el.tagName === "TEXTAREA") el.setSelectionRange(focus[1], focus[1]); } }
   }
+  /** Which letter of the deck is in front, and bringing one there. */
+  function spot() {
+    const d = $(".deck"); if (!d) return;
+    const mid = d.scrollLeft + d.clientWidth / 2, near = [...d.children].sort((a, b) => Math.abs(a.offsetLeft - d.offsetLeft + a.offsetWidth / 2 - mid) - Math.abs(b.offsetLeft - d.offsetLeft + b.offsetWidth / 2 - mid))[0];
+    at = near.dataset.id;
+    for (const b of document.querySelectorAll("[data-to]")) { const on = b.dataset.to === at; if (on && !b.classList.contains("on")) { const p = b.parentElement; p.scrollTo({ left: b.offsetLeft - p.offsetLeft - 40, behavior: "smooth" }); } b.classList.toggle("on", on); b.setAttribute("aria-current", String(on)); }
+  }
+  function to(id, behavior) { const d = $(".deck"), c = d && [...d.children].find((x) => x.dataset.id === id); if (c) d.scrollTo({ left: c.offsetLeft - d.offsetLeft - (d.clientWidth - c.offsetWidth) / 2, behavior }); }
+  document.addEventListener("scroll", (e) => { if (e.target.classList?.contains("deck")) spot(); }, true);
   async function refresh() {
     if (!all.paired) return;
     const r = await ask("refresh");
@@ -135,7 +164,7 @@
   async function tap(t, label, button) {
     button.disabled = true;
     const r = await ask("tap", JSON.stringify(t), label);
-    if (r.error) { button.disabled = false; problem = r.error + " Nothing was saved. Try again."; } else { all = r; problem = ""; }
+    if (r.error) { button.disabled = false; drawn = null; problem = r.error + " Nothing was saved. Try again."; } else { all = r; problem = ""; }
     draw();
     if (!r.error) for (const s of [6, 14, 25]) setTimeout(refresh, s * 1000);
   }
@@ -147,7 +176,7 @@
   async function paper(item, kind) {
     open = true;
     const name = kind === "resume" ? "Resume" : "Cover letter";
-    const sheet = (body) => { $("#sheet").innerHTML = '<div class="sheet" role="dialog" aria-label="' + name + '"><header><h1>' + name + '</h1><button class="b" id="close">Close</button></header><div class="pages">' + body + "</div></div>"; };
+    const sheet = (body) => { $("#sheet").innerHTML = '<div class="sheet" role="dialog" aria-label="' + name + '"><header><h1>' + name + '</h1><button class="b key" id="close">Close</button></header><div class="pages">' + body + "</div></div>"; };
     sheet('<p class="note" role="status" style="padding:0 12px">Opening</p>');
     const r = await ask("paper", item.id, kind);
     if (!open) return;
@@ -167,9 +196,11 @@
     if (b.id === "again") { b.disabled = true; await refresh(); b.disabled = false; return; }
     if (b.id === "close") return void shut();
     if (b.id === "widget") { if (!Phone.addWidget()) $("#widgetSay").textContent = "Your home screen does not let an app do this. Press and hold an empty spot on it, choose Widgets, then Job Search."; return; }
-    if (b.id === "unpair") { if (b.dataset.sure) { Phone.unpair(); all = JSON.parse(Phone.have()); screen = "needs"; draw(); } else { b.dataset.sure = 1; b.textContent = "Tap again to disconnect"; } return; }
+    if (b.id === "unpair") { if (b.dataset.sure) { Phone.unpair(); try { localStorage.clear(); } catch { /* nothing was kept */ } all = JSON.parse(Phone.have()); screen = "needs"; draw(); } else { b.dataset.sure = 1; b.textContent = "Tap again to disconnect"; } return; }
+    if (b.id === "pack") return window.go("sent");
+    if (b.dataset.to) return to(b.dataset.to, "smooth");
     if (b.dataset.screen) { screen = b.dataset.screen; draw(); $("#main").scrollTop = 0; return; }
-    if (b.dataset.back) { b.disabled = true; const r = await ask("takeBack", b.dataset.back); if (r.error) problem = r.error; else { all = r; if (!r.back) problem = "Too late to undo: your laptop already has it."; } draw(); return; }
+    if (b.dataset.back) { b.disabled = true; const r = await ask("takeBack", b.dataset.back); if (r.error) problem = r.error; else { all = r; if (!r.back) problem = "Too late to undo: your laptop already has it."; } drawn = null; draw(); return; }
     const box = b.closest("[data-id]"); if (!box) return;
     const id = box.dataset.id, x = all.state.needs, find = (l) => l.find((i) => i.id === id);
     if (b.dataset.paper) return paper(find(x.oscar), b.dataset.paper);

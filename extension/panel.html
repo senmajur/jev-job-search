@@ -1,23 +1,26 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Job Search</title><link rel="stylesheet" href="panel.css"></head>
-<body>
+<head><meta charset="utf-8"><title>Job Search</title><link rel="stylesheet" href="look.css"><link rel="stylesheet" href="panel.css"></head>
+<body class="mat">
 <main>
   <p id="problem" role="alert" hidden></p>
-  <section id="job"><h1 id="title">Open a job posting</h1><p id="company" class="note"></p><p id="status" class="note"></p></section>
-  <section id="actions">
-    <button id="apply" class="main">Apply for me</button>
-    <p class="note" id="applyNote">Fills in the form, checks it and sends it. Shortcut: Alt+Shift+J.</p>
-    <button id="fill">Fill it in, I'll send it</button>
-    <button id="save">Save for later</button>
-    <button id="tailor">Write my resume</button>
-  </section>
-  <p id="say" role="status"></p>
-  <p id="docs"></p>
-  <form id="questions" hidden></form>
+  <section id="job"><div><h1 id="title">Open a job posting</h1><p id="company"></p><p id="status" class="note"></p></div><div id="spot"></div></section>
+  <div id="sheet">
+    <section id="actions">
+      <button id="apply" class="key main">Apply for me</button>
+      <p class="note" id="applyNote">Fills in the form, checks it and sends it. Shortcut: Alt+Shift+J.</p>
+      <button id="fill" class="key">Fill it in, I'll send it</button>
+      <div class="two"><button id="save" class="key">Save for later</button><button id="tailor" class="key">Write my resume</button></div>
+    </section>
+    <div id="belt"></div>
+    <p id="say" role="status"></p>
+    <p id="docs"></p>
+    <form id="questions" hidden></form>
+  </div>
   <section id="oscar" hidden></section>
 </main>
 <footer><a href="#" id="dashboard">Open the dashboard</a></footer>
+<script src="look.js"></script>
 <script type="module" src="panel.js"></script>
 </body>
 </html>
