@@ -76,12 +76,14 @@ jobs:
       - name: sign and publish
         env:
           GH_TOKEN: ${{ github.token }}
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
-          PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          # <password>.<PKCS12 key store in base64>
+          SIGNING: ${{ secrets.ANDROID_SIGNING }}
         run: |
           set -euo pipefail
           TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/3[56].* | sort -V | tail -1)
-          printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/key"
+          export PASS="${SIGNING%%.*}"
+          echo "::add-mask::$PASS"
+          printf %s "${SIGNING#*.}" | base64 -d > "$RUNNER_TEMP/key"
           "$TOOLS/zipalign" -p -f 4 app-release-unsigned.apk aligned.apk
           "$TOOLS/apksigner" sign --ks "$RUNNER_TEMP/key" --ks-pass env:PASS --out job-search.apk aligned.apk
           rm "$RUNNER_TEMP/key"

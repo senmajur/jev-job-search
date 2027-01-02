@@ -65,7 +65,14 @@ try {
   shot("1-connect");
   await run(`document.querySelector("#code").value = "nonsense"; document.querySelector("#paste").click()`);
   await until("a wrong code is refused", () => run<boolean>(`document.querySelector("#say").textContent.includes("not the code")`));
-  await run(`document.querySelector("#code").value = ${JSON.stringify(code.trim())}; document.querySelector("#paste").click()`);
+  // A phone that has just started may have no network yet. The app then says so, and the person tries again.
+  for (let i = 0; i < 5 && (await run<boolean>(`!JSON.parse(Phone.have()).paired`)); i++) {
+    await run(`document.querySelector("#code").value = ${JSON.stringify(code.trim())}; document.querySelector("#say").textContent = ""; document.querySelector("#paste").click()`);
+    const said = await until("an answer to the code", () => run<string>(`JSON.parse(Phone.have()).paired ? "paired" : document.querySelector("#say").textContent`));
+    console.log(`pairing: ${said}`);
+    if (said !== "paired" && !said.startsWith("No connection")) throw new Error(`the code was refused: ${said}`);
+    if (said !== "paired") await sleep(5000);
+  }
   await says("Umbrella");
   await sleep(1000);
   shot("2-needs");
