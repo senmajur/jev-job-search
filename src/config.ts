@@ -83,6 +83,8 @@ export const PATHS = {
   /** The person's own files, at the top of the project: the resume to send, a transcript, and the tailored pairs under tailored/. */
   documentsDir: path.join(ROOT, "documents"),
   browserScripts: path.join(ROOT, "src", "forms"),
+  /** The Chrome extension. Chrome loads it from this folder. */
+  extension: path.join(ROOT, "extension"),
 } as const;
 
 /** Loads KEY=value lines from .env into process.env without overriding existing values. */
@@ -750,6 +752,20 @@ export const PHONE = {
   clockMs: 10 * 60_000,
   maxOscar: 30,
   maxSent: 60,
+} as const;
+
+/** The Chrome extension and how the local server talks to it. */
+export const EXTENSION = {
+  /** Its id, which follows from the public key in extension/manifest.json. Only this origin is answered. */
+  id: "hmhbbmjghklbkmnlajppncakmocgfgbh",
+  /** Written in the extension's folder when the server starts: the token of this run of the server. Git-ignored. */
+  tokenFile: "key.json",
+  /** How long a request for the next browser command is held open when there is none. */
+  holdMs: 15_000,
+  /** A tab whose extension has not asked for this long is taken as gone, and the fill stops. */
+  goneMs: 40_000,
+  /** The largest message it may send: what a page read returns can be long. */
+  maxBodyBytes: 8_000_000,
 } as const;
 
 export const REPORT = {

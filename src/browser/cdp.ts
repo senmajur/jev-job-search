@@ -14,7 +14,21 @@ export type Target = { id: string; type: string; url: string; title: string; web
 const base = () => `http://127.0.0.1:${BROWSER.port}`;
 export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
+/** What carries messages to a tab and back: the tool's own Chrome over its socket, or a tab of the person's through the extension. */
+export type Wire = Pick<WebSocket, "onmessage" | "onclose"> & { send: (text: string) => void; close: () => void };
+
+/** Tabs the person lent the tool from their own Chrome, for as long as one piece of work takes. They are driven like any other and never closed. */
+const lent = new Map<string, { target: Target; open: () => Wire }>();
+export const lendTab = (target: Target, open: () => Wire): void => void lent.set(target.id, { target, open });
+export const returnTab = (id: string): void => void lent.delete(id);
+
+/** The tabs the tool may drive: its own window's, and any the person lent it. Null when there are none to ask. */
 export async function listTargets(): Promise<Target[] | null> {
+  const own = await ownTargets();
+  return own || lent.size ? [...[...lent.values()].map((l) => l.target), ...(own ?? [])] : null;
+}
+
+async function ownTargets(): Promise<Target[] | null> {
   try {
     const res = await fetch(`${base()}/json/list`, { signal: AbortSignal.timeout(1500) });
     return ((await res.json()) as Target[]).filter((t) => t.type === "page");
@@ -25,7 +39,7 @@ export async function listTargets(): Promise<Target[] | null> {
 
 /** Starts the runner's Chrome if it is not already listening. The window stays open after the CLI exits. */
 export async function ensureBrowser(): Promise<void> {
-  if (await listTargets()) return;
+  if (await ownTargets()) return;
   mkdirSync(BROWSER.profileDir, { recursive: true });
   const child = spawn(
     BROWSER.chromePath,
@@ -47,7 +61,7 @@ export async function ensureBrowser(): Promise<void> {
   );
   child.unref();
   for (let i = 0; i < 60; i++) {
-    if (await listTargets()) return;
+    if (await ownTargets()) return;
     await sleep(250);
   }
   throw new Error(`Chrome did not start on port ${BROWSER.port}. Is ${BROWSER.chromePath} installed?`);
@@ -59,6 +73,8 @@ export async function newTab(url: string): Promise<Target> {
 }
 
 export async function closeTab(id: string): Promise<void> {
+  // A tab the person lent is theirs: it stays open.
+  if (lent.has(id)) return;
   await fetch(`${base()}/json/close/${id}`).catch(() => undefined);
 }
 
@@ -112,6 +128,15 @@ export function isFormWrite(requestUrl: string, documentUrl: string): boolean {
   return site(requestUrl) !== "" && site(requestUrl) === site(documentUrl);
 }
 
+async function socketTo(target: Target): Promise<Wire> {
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise<void>((resolve, reject) => {
+    ws.onopen = () => resolve();
+    ws.onerror = () => reject(new Error("could not attach to the tab"));
+  });
+  return ws;
+}
+
 export class Page {
   private seq = 0;
   private pending = new Map<number, Pending>();
@@ -126,14 +151,10 @@ export class Page {
   private helpers = "";
   /** Set when the tab's own page has loaded again since the helpers were put in. */
   private stale = false;
-  private constructor(private ws: WebSocket, readonly targetId: string) {}
+  private constructor(private ws: Wire, readonly targetId: string) {}
 
   static async attach(target: Target): Promise<Page> {
-    const ws = new WebSocket(target.webSocketDebuggerUrl);
-    await new Promise<void>((resolve, reject) => {
-      ws.onopen = () => resolve();
-      ws.onerror = () => reject(new Error("could not attach to the tab"));
-    });
+    const ws = lent.get(target.id)?.open() ?? (await socketTo(target));
     const page = new Page(ws, target.id);
     ws.onmessage = (ev: MessageEvent) => {
       const m = JSON.parse(String(ev.data)) as { id?: number; result?: unknown; error?: { message: string }; method?: string; params?: Record<string, unknown> };

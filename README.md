@@ -159,6 +159,7 @@ The longer version, with what it handles and what it leaves to you, is in [docs/
 | **`/discover`** | Reads the lists and boards, drops what you could not or would not apply to, rates the rest, writes a ranked queue. |
 | **`/apply`** | Fills the best queued forms, checks them, and sends each one once you say so. `/apply --dry` rehearses without sending. |
 | **`/report`** | The dashboard on your own machine: today in one line, what needs you, every application with its status, your profile as a form, and the daily run as a switch. On Windows it is also an app: double-click `Open Job Search.cmd` once, then open "Job Search" from the Desktop or Start menu. Its server starts quietly when you sign in to Windows. There is an Android app too: [docs/PHONE.md](docs/PHONE.md). |
+| **Chrome extension** | On any job page: apply, fill the form, save the job or write your resume, in the tab you have open. [How to add it](docs/EXTENSION.md). |
 | **`/resume`** | Picks up the forms that wait for you: a code a board emailed, a robot check, a sign-in. You do that one thing in the tool's window, and the application is recorded. |
 | **`/status`** | Where you stand in a few lines: sent, waiting, left for you and why, what it has cost, and the next step. |
 | **`/profile`** | Changes your profile, your standing answers, your drafts and your voice guide with you. When an answer looked wrong, this is where you fix it, once. |

@@ -41,7 +41,7 @@ is sent. It then goes through the same code as the dashboard's button.
 2. Put its address and its publishable key in `data/phone.json`:
    `{ "url": "https://<project>.supabase.co", "key": "sb_publishable_..." }`.
    The file is git-ignored.
-3. Restart the dashboard, open its **Phone** screen and press **Show the code**.
+3. Run `npm install`, restart the dashboard, open its **Phone** screen and press **Show the code**.
 4. Install the app on the phone, open it and scan the code.
 
 Lost the phone? Press **Shut it out** on the same screen. The old code then

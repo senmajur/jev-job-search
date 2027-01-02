@@ -9,7 +9,8 @@ import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod";
 import { documentsFor } from "../documents/tailor.js";
-import { DAILY, DOCUMENTS, PATHS, REPORT } from "../config.js";
+import { DAILY, DOCUMENTS, EXTENSION, PATHS, REPORT } from "../config.js";
+import { answerExtension, fromExtension, leaveToken } from "../extension/routes.js";
 import { loadQueue, mutateQueue, Response as ReplyKind, RUN_OWNED, updateEntry } from "../jobs/queue.js";
 import { loadRows, saveRows, upsertEntry } from "../log/csv.js";
 import { NeedsPerson } from "../oscar/board.js";
@@ -123,8 +124,9 @@ const Schedule = z.object({ on: z.boolean(), at: z.string().max(5).optional(), e
 const MailAnswer = z.object({ id: z.string().min(1).max(128), jobId: z.string().max(64).optional(), kind: ReplyKind.optional() });
 
 /** Starts the server and returns the address it listens on. */
-export function startReportServer(port: number = REPORT.port): Promise<string> {
+export function startReportServer(port: number = REPORT.port, o: { extensionDir?: string } = {}): Promise<string> {
   const token = randomBytes(24).toString("hex");
+  const extensionToken = randomBytes(24).toString("hex");
   const json = (res: ServerResponse, body: unknown, status = 200) => send(res, status, "application/json", JSON.stringify(body));
   const phone = new Phone(tapActions((c) => void applyStatusChange(c)), () => {
     const a = automation();
@@ -133,6 +135,14 @@ export function startReportServer(port: number = REPORT.port): Promise<string> {
   const server = createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
+      // The Chrome extension has its own part of the server, its own origin and its own token. It reaches nothing else here.
+      if (url.pathname.startsWith("/api/ext/")) {
+        if (req.method !== "POST" || !fromExtension(req, port) || !hasToken(req, extensionToken)) return send(res, 403, "text/plain", "forbidden");
+        const r = await answerExtension(url.pathname.slice("/api/ext/".length), JSON.parse((await readBytes(req, EXTENSION.maxBodyBytes)).toString("utf8")));
+        if ("json" in r) return json(res, r.json, r.status);
+        res.writeHead(r.status, { "content-type": "application/pdf", "cache-control": "no-store" });
+        return res.end(r.pdf);
+      }
       // Only this machine's own page may talk to the server: a web page elsewhere must not be able to read the records or change anything.
       if (!fromThisPage(req, port)) return send(res, 403, "text/plain", "forbidden");
       if (req.method === "GET") {
@@ -253,6 +263,8 @@ export function startReportServer(port: number = REPORT.port): Promise<string> {
   return new Promise((resolve, reject) => {
     server.on("error", reject);
     server.listen(port, "127.0.0.1", () => {
+      // Only the server on the usual port is the one the extension talks to. A second one started for a moment must not take its place.
+      if (o.extensionDir || port === REPORT.port) leaveToken(port, extensionToken, o.extensionDir);
       resolve(`http://127.0.0.1:${port}`);
       // Only the one server that holds the port answers the phone. A phone that cannot be reached never keeps the dashboard from opening.
       phone.start().catch((err: unknown) => console.log(`[phone] ${err instanceof Error ? err.message : String(err)}`));

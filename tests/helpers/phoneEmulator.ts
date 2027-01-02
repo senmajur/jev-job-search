@@ -9,12 +9,15 @@ import { mkdirSync, writeFileSync } from "node:fs";
 const APP = "dev.jobsearch.phone", OUT = "android/shots", PORT = 9333;
 mkdirSync(OUT, { recursive: true });
 const adb = (...a: string[]) => {
-  const r = spawnSync("adb", a, { maxBuffer: 64_000_000 });
+  const r = spawnSync("adb", a, { maxBuffer: 64_000_000, timeout: 60_000 });
   if (r.status !== 0) throw new Error(`adb ${a.join(" ")}: ${r.stderr.toString()}${r.stdout.toString().slice(0, 500)}`);
   return r.stdout;
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const shot = (name: string) => writeFileSync(`${OUT}/${name}.png`, adb("exec-out", "screencap", "-p"));
+const shot = (name: string) => {
+  writeFileSync(`${OUT}/${name}.png`, adb("exec-out", "screencap", "-p"));
+  console.log(`${new Date().toISOString().slice(11, 19)} ${name}`);
+};
 async function until<T>(what: string, look: () => Promise<T> | T, ms = 90_000): Promise<NonNullable<T>> {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(1000)) {
     const v = await Promise.resolve().then(look).catch(() => null);
@@ -87,3 +90,4 @@ try {
 } finally {
   demo.kill();
 }
+process.exit(0);
